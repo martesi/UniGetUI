@@ -42,8 +42,20 @@ jobs:
         run: dotnet restore UniGetUI.Windows.slnx
 
       - name: Build WinUI application
+        id: winui-build
         working-directory: src
         run: dotnet build UniGetUI/UniGetUI.csproj --no-restore --configuration Release /p:Platform=x64
+
+      - name: Diagnose WinUI compilation failure
+        if: failure() && steps.winui-build.outcome == 'failure'
+        working-directory: src
+        shell: pwsh
+        run: |
+          $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
+          $msbuild = & $vswhere -latest -products '*' -requires Microsoft.Component.MSBuild -find 'MSBuild\**\Bin\MSBuild.exe' | Select-Object -First 1
+          if (-not $msbuild) { throw 'Visual Studio MSBuild was not found.' }
+          & $msbuild UniGetUI/UniGetUI.csproj /t:Build /p:Configuration=Release /p:Platform=x64 /p:UseXamlCompilerExecutable=false /v:minimal
+          exit $LASTEXITCODE
 
       - name: Verify WinUI executable
         shell: pwsh
