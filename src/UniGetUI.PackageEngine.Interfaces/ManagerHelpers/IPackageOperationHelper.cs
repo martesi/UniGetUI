@@ -42,6 +42,14 @@ namespace UniGetUI.PackageEngine.Interfaces.ManagerProviders
             int returnCode
         );
 
+        public OperationVeredict GetResult(
+            IPackage package,
+            OperationType operation,
+            IReadOnlyList<string> processOutput,
+            int returnCode,
+            InstallOptions? options
+        ) => GetResult(package, operation, processOutput, returnCode);
+
         /// <summary>
         /// Applies manager-specific elevation requirements for the given operation, e.g. by
         /// setting <c>package.OverridenOptions.RunAsAdministrator</c> when the package's

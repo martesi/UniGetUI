@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<Page
+  x:Class="UniGetUI.Pages.SettingsPages.GeneralPages.DriversPage"
+  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  Background="Transparent"
+>
+  <ScrollViewer HorizontalScrollMode="Disabled">
+    <StackPanel Padding="4,0,12,12" Spacing="12">
+      <TextBlock x:Name="Introduction" TextWrapping="Wrap" />
+      <Button
+        x:Name="OpenWindowsUpdate"
+        AutomationProperties.AutomationId="DriversWindowsUpdate"
+        Click="OpenWindowsUpdate_Click"
+      />
+      <StackPanel x:Name="Catalog" Spacing="8">
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <Button
+            x:Name="CheckUpdates"
+            AutomationProperties.AutomationId="DriversCheckUpdates"
+            Click="CheckUpdates_Click"
+          />
+          <ProgressRing x:Name="Working" Width="24" Height="24" />
+        </StackPanel>
+        <TextBlock x:Name="LastChecked" TextWrapping="Wrap" />
+        <InfoBar x:Name="Feedback" IsClosable="True" />
+        <InfoBar x:Name="RestartNotice" IsClosable="False" Severity="Warning" />
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <Button
+            x:Name="SelectUpdates"
+            AutomationProperties.AutomationId="DriversSelectUpdates"
+            Click="SelectUpdates_Click"
+          />
+          <Button
+            x:Name="InstallSelected"
+            AutomationProperties.AutomationId="DriversInstallSelected"
+            Click="InstallSelected_Click"
+          />
+        </StackPanel>
+        <TextBlock x:Name="Summary" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+        <StackPanel x:Name="UpdateCards" Spacing="8" />
+      </StackPanel>
+    </StackPanel>
+  </ScrollViewer>
+</Page>

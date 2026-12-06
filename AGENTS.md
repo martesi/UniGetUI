@@ -2,7 +2,7 @@
 
 ## Project Overview
 
-UniGetUI Classic preserves the WinUI 3 frontend from upstream v2026.2.1 and selectively imports backend and security fixes. It is a Windows desktop app (C#/.NET 10, Windows App SDK) providing a GUI for CLI package managers (WinGet, Scoop, Chocolatey, Pip, Npm, .NET Tool, PowerShell Gallery, Cargo, Vcpkg).
+UniGetUI Classic uses WinUI 3 and follows applicable upstream UniGetUI features and fixes. It is a Windows desktop app (C#/.NET 10, Windows App SDK) providing a GUI for CLI package managers (WinGet, Scoop, Chocolatey, Pip, Npm, .NET Tool, PowerShell Gallery, Cargo, Vcpkg).
 
 Solution entry points:
 - `src/UniGetUI.Windows.slnx` - Classic Windows solution; builds WinUI and shared backend projects
@@ -10,11 +10,11 @@ Solution entry points:
 
 ## Classic maintenance
 
-- Import upstream fixes selectively. Do not merge the upstream branch into Classic.
+- Follow applicable upstream Windows features, backend changes, and fixes. Port them in scoped commits rather than merging the upstream branch into Classic.
 - Review the actual diff and touched paths. Prefer shared Core, PackageEngine, and manager fixes.
-- Split mixed backend/Avalonia changes. Adapt behavior to WinUI only when Classic needs it; skip Avalonia-only changes.
+- Split mixed backend/Avalonia changes. Reuse the shared backend and adapt applicable user-facing behavior to WinUI. An Avalonia implementation is not a reason to skip a Windows feature. Skip Avalonia toolkit changes and features restricted to other operating systems.
 - Keep compatibility adapters small. Avoid duplicating PackageEngine or manager implementations.
-- Prioritize security, then backend correctness, then UI features. Before a release, review upstream changes since the last reviewed tag and identify security fixes.
+- Prioritize security and backend correctness. Before a release, compare upstream changes since the last reviewed tag and record which applicable features and fixes landed or remain open.
 - Commit directly to a branch from Classic `main`; there is no replay step. Backports should keep `Upstream-Commit:` and `Upstream-PR:` trailers (also retained in the PR if squashed).
 - Preserve the separate Classic installation and update identity described in `CLASSIC.md`. Keep `BundleModernApp=false` in `src/Directory.Build.targets`.
 

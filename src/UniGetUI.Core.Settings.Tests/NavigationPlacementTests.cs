@@ -1,0 +1,58 @@
+using UniGetUI.Core.SettingsEngine;
+
+namespace UniGetUI.Core.Settings.Tests;
+
+public class NavigationPlacementTests
+{
+    private static readonly string[] PackagePages = ["Discover", "Updates", "Installed", "Bundles"];
+    private static readonly string[] AllPages = [.. PackagePages, "AgentSkills", "Drivers"];
+
+    [Fact]
+    public void DefaultsKeepTheExistingSidebar()
+    {
+        var state = new NavigationPlacement("", "", "");
+
+        Assert.Equal(PackagePages, state.SidebarPages(PackagePages));
+        Assert.Empty(state.MorePages(PackagePages));
+    }
+
+    [Fact]
+    public void NewlyEnabledExtensionsStartInMoreAndKeepTheirPlacement()
+    {
+        var state = new NavigationPlacement("", "", "");
+
+        Assert.True(state.ObserveEnabledExtension("Drivers"));
+        Assert.Equal(["Drivers"], state.MorePages(AllPages));
+        Assert.True(state.MoveToSidebar("Drivers", AllPages, "Updates"));
+        var reopened = new NavigationPlacement(state.SidebarOrder, state.MoreOrder, state.KnownExtensions);
+
+        Assert.Empty(reopened.MorePages(PackagePages));
+        Assert.False(reopened.ObserveEnabledExtension("Drivers"));
+        Assert.Equal(["Discover", "Drivers", "Updates", "Installed", "Bundles"],
+            reopened.SidebarPages([.. PackagePages, "Drivers"]));
+    }
+
+    [Fact]
+    public void ReorderingMoreKeepsDisabledPagesAndRejectsPinnedTools()
+    {
+        var state = new NavigationPlacement("", "Installed, Drivers, Bundles, Installed", "Drivers");
+
+        Assert.True(state.MoveToMore("Bundles", PackagePages, "Installed"));
+        Assert.False(state.MoveToMore("Settings", PackagePages));
+        Assert.False(state.MoveToMore("Managers", PackagePages));
+        Assert.False(state.MoveToMore("More", PackagePages));
+        Assert.Equal(["Bundles", "Installed", "Drivers"], state.MorePages(AllPages));
+    }
+
+    [Fact]
+    public void ResetRestoresKnownPagesToTheSidebar()
+    {
+        var state = new NavigationPlacement("Bundles,Updates", "Drivers,Installed", "Drivers");
+
+        state.Reset();
+
+        Assert.False(state.ObserveEnabledExtension("Drivers"));
+        Assert.Equal(AllPages, state.SidebarPages(AllPages));
+        Assert.Empty(state.MorePages(AllPages));
+    }
+}

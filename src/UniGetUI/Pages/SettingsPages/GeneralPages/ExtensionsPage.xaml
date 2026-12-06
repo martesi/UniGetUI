@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<Page
+  x:Class="UniGetUI.Pages.SettingsPages.GeneralPages.ExtensionsPage"
+  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+>
+  <ScrollViewer>
+    <StackPanel Spacing="12">
+      <StackPanel Orientation="Horizontal" Spacing="12">
+        <ToggleSwitch x:Name="AgentSkillsToggle" AutomationProperties.AutomationId="EnableAgentSkills" />
+        <Button x:Name="AgentSkillsOpen" AutomationProperties.AutomationId="OpenEnableAgentSkills" />
+      </StackPanel>
+      <StackPanel Orientation="Horizontal" Spacing="12">
+        <ToggleSwitch x:Name="GitRepositoriesToggle" AutomationProperties.AutomationId="EnableGitRepositories" />
+        <Button x:Name="GitRepositoriesOpen" AutomationProperties.AutomationId="OpenEnableGitRepositories" />
+      </StackPanel>
+      <StackPanel Orientation="Horizontal" Spacing="12">
+        <ToggleSwitch x:Name="DriversToggle" AutomationProperties.AutomationId="EnableDrivers" />
+        <Button x:Name="DriversOpen" AutomationProperties.AutomationId="OpenEnableDrivers" />
+      </StackPanel>
+    </StackPanel>
+  </ScrollViewer>
+</Page>

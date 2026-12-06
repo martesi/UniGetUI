@@ -4,6 +4,7 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Navigation;
 using UniGetUI.Core.Logging;
 using UniGetUI.Core.Tools;
+using UniGetUI.Interface.Pages;
 using UniGetUI.PackageEngine;
 using UniGetUI.PackageEngine.Interfaces;
 using UniGetUI.PackageEngine.ManagerClasses.Classes;
@@ -12,7 +13,7 @@ using UniGetUI.Pages.DialogPages;
 
 namespace UniGetUI.Pages.SettingsPages;
 
-public sealed partial class ManagerHealthPage : Page, ISettingsPage
+public sealed partial class ManagerHealthPage : Page, ISettingsPage, IEnterLeaveListener
 {
     private readonly TextBox filter = new();
     private readonly TextBlock summary = new() { TextWrapping = TextWrapping.Wrap };
@@ -62,16 +63,32 @@ public sealed partial class ManagerHealthPage : Page, ISettingsPage
     protected override void OnNavigatedTo(NavigationEventArgs e)
     {
         base.OnNavigatedTo(e);
+        OnEnter();
+    }
+
+    protected override void OnNavigatedFrom(NavigationEventArgs e)
+    {
+        OnLeave();
+        base.OnNavigatedFrom(e);
+    }
+
+    public void OnEnter()
+    {
+        if (active)
+            return;
+
         active = true;
         ManagerHealthStore.HealthChanged += HealthChanged;
         Refresh();
     }
 
-    protected override void OnNavigatedFrom(NavigationEventArgs e)
+    public void OnLeave()
     {
+        if (!active)
+            return;
+
         active = false;
         ManagerHealthStore.HealthChanged -= HealthChanged;
-        base.OnNavigatedFrom(e);
     }
 
     private void HealthChanged(object? sender, string manager)

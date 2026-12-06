@@ -29,6 +29,14 @@ public abstract class BasePkgOperationHelper : IPackageOperationHelper
         int returnCode
     );
 
+    protected virtual OperationVeredict _getOperationResult(
+        IPackage package,
+        OperationType operation,
+        IReadOnlyList<string> processOutput,
+        int returnCode,
+        InstallOptions? options
+    ) => _getOperationResult(package, operation, processOutput, returnCode);
+
     protected virtual IReadOnlyList<string> _getOperationParameters(
         IPackage package,
         InstallOptions options,
@@ -119,6 +127,14 @@ public abstract class BasePkgOperationHelper : IPackageOperationHelper
         OperationType operation,
         IReadOnlyList<string> processOutput,
         int returnCode
+    ) => GetResult(package, operation, processOutput, returnCode, null);
+
+    public OperationVeredict GetResult(
+        IPackage package,
+        OperationType operation,
+        IReadOnlyList<string> processOutput,
+        int returnCode,
+        InstallOptions? options
     )
     {
         if (
@@ -136,7 +152,7 @@ public abstract class BasePkgOperationHelper : IPackageOperationHelper
             return OperationVeredict.Canceled;
         }
 
-        return _getOperationResult(package, operation, processOutput, returnCode);
+        return _getOperationResult(package, operation, processOutput, returnCode, options);
     }
 
     /// <summary>

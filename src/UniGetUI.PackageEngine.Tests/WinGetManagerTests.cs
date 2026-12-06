@@ -144,6 +144,68 @@ public sealed class WinGetManagerTests : IDisposable
         PackageAssert.Matches(Assert.Single(packages), "Contoso Tool", "Contoso.Tool", "1.2.3");
     }
 
+    [Theory]
+    [InlineData(Microsoft.Management.Deployment.ElevationRequirement.ElevatesSelf, Microsoft.Management.Deployment.PackageInstallerScope.User)]
+    [InlineData(Microsoft.Management.Deployment.ElevationRequirement.ElevatesSelf, Microsoft.Management.Deployment.PackageInstallerScope.System)]
+    [InlineData(Microsoft.Management.Deployment.ElevationRequirement.Unknown, Microsoft.Management.Deployment.PackageInstallerScope.System)]
+    public void PerUserTargetIsNotPreElevatedWhenTheInstallerCanElevateItself(
+        Microsoft.Management.Deployment.ElevationRequirement requirement,
+        Microsoft.Management.Deployment.PackageInstallerScope installerScope
+    )
+    {
+        Assert.False(WinGetPkgOperationHelper.PreElevatesInstaller(requirement, installerScope, PackageScope.User));
+    }
+
+    [Theory]
+    [InlineData(Microsoft.Management.Deployment.ElevationRequirement.ElevatesSelf, Microsoft.Management.Deployment.PackageInstallerScope.User, null)]
+    [InlineData(Microsoft.Management.Deployment.ElevationRequirement.ElevatesSelf, Microsoft.Management.Deployment.PackageInstallerScope.Unknown, PackageScope.Machine)]
+    [InlineData(Microsoft.Management.Deployment.ElevationRequirement.Unknown, Microsoft.Management.Deployment.PackageInstallerScope.System, null)]
+    [InlineData(Microsoft.Management.Deployment.ElevationRequirement.ElevationRequired, Microsoft.Management.Deployment.PackageInstallerScope.User, PackageScope.User)]
+    [InlineData(Microsoft.Management.Deployment.ElevationRequirement.ElevationRequired, Microsoft.Management.Deployment.PackageInstallerScope.Unknown, null)]
+    public void InstallerIsPreElevatedWhenItRequiresElevationOrTargetsTheMachine(
+        Microsoft.Management.Deployment.ElevationRequirement requirement,
+        Microsoft.Management.Deployment.PackageInstallerScope installerScope,
+        string? targetScope
+    )
+    {
+        Assert.True(WinGetPkgOperationHelper.PreElevatesInstaller(requirement, installerScope, targetScope));
+    }
+
+    [Theory]
+    [InlineData(Microsoft.Management.Deployment.ElevationRequirement.ElevationProhibited, Microsoft.Management.Deployment.PackageInstallerScope.System, null)]
+    [InlineData(Microsoft.Management.Deployment.ElevationRequirement.Unknown, Microsoft.Management.Deployment.PackageInstallerScope.User, null)]
+    [InlineData(Microsoft.Management.Deployment.ElevationRequirement.Unknown, Microsoft.Management.Deployment.PackageInstallerScope.Unknown, PackageScope.Machine)]
+    public void InstallerIsNotPreElevatedWithoutAnElevationOrMachineScopeRequirement(
+        Microsoft.Management.Deployment.ElevationRequirement requirement,
+        Microsoft.Management.Deployment.PackageInstallerScope installerScope,
+        string? targetScope
+    )
+    {
+        Assert.False(WinGetPkgOperationHelper.PreElevatesInstaller(requirement, installerScope, targetScope));
+    }
+
+    [Theory]
+    [InlineData(null, OperationType.Update, "User", PackageScope.User)]
+    [InlineData(null, OperationType.Uninstall, "user", PackageScope.User)]
+    [InlineData(null, OperationType.Update, "System", PackageScope.Machine)]
+    [InlineData(null, OperationType.Update, "", null)]
+    [InlineData(null, OperationType.Update, null, null)]
+    [InlineData(PackageScope.Machine, OperationType.Update, "User", PackageScope.Machine)]
+    [InlineData(PackageScope.User, OperationType.Update, "System", PackageScope.User)]
+    [InlineData(null, OperationType.Install, "User", null)]
+    public void PreElevationTargetsTheChosenScopeElseTheInstalledOne(
+        string? effectiveScope,
+        OperationType operation,
+        string? installedScope,
+        string? expected
+    )
+    {
+        Assert.Equal(
+            expected,
+            WinGetPkgOperationHelper.GetPreElevationTargetScope(effectiveScope, operation, () => installedScope)
+        );
+    }
+
     [Fact]
     public void NativeWinGetHelperPrefersSystemComBeforeBundledActivation()
     {
@@ -1142,6 +1204,52 @@ public sealed class WinGetManagerTests : IDisposable
         );
 
         Assert.Equal("WinGet: Failed to connect to composite catalog.", exception.Message);
+    }
+
+    [Theory]
+    [InlineData("msstore,winget", "", "msstore+winget|winget|(installed)")]
+    [InlineData("winget", "", "winget|(installed)")]
+    [InlineData("msstore", "", "msstore|(installed)")]
+    [InlineData("msstore,winget", "winget", "msstore+winget|winget")]
+    [InlineData("msstore,winget", "msstore+winget", "msstore+winget")]
+    [InlineData("msstore,winget", "none", "msstore+winget|winget|(installed)")]
+    public void NativeWinGetHelperFallsBackToTheInstalledCatalogAlone(
+        string catalogList,
+        string succeedsWith,
+        string expectedAttempts
+    )
+    {
+        List<string> attempts = [];
+        List<string> retries = [];
+        string[] catalogs = catalogList.Split(',');
+
+        string result = NativeWinGetHelper.FindWithFallbacks(
+            catalogs,
+            static catalog => catalog == "msstore",
+            selected =>
+            {
+                string attempt = selected.Count == 0 ? "(installed)" : string.Join("+", selected);
+                attempts.Add(attempt);
+                return attempt;
+            },
+            attempt => attempt == succeedsWith || (succeedsWith == "" && attempt == "(installed)"),
+            (_, next) => retries.Add(next)
+        );
+
+        Assert.Equal(expectedAttempts, string.Join("|", attempts));
+        Assert.Equal(attempts[^1], result);
+        Assert.Equal(attempts.Count - 1, retries.Count);
+    }
+
+    [Theory]
+    [InlineData("Microsoft.Rest", true)]
+    [InlineData("microsoft.rest", true)]
+    [InlineData("Microsoft.PreIndexed.Package", false)]
+    [InlineData("Microsoft.Test.Configurable", false)]
+    [InlineData(null, false)]
+    public void NativeWinGetHelperTreatsOnlyRestCatalogsAsOnlineOnly(string? type, bool onlineOnly)
+    {
+        Assert.Equal(onlineOnly, NativeWinGetHelper.IsOnlineOnlyCatalogType(type));
     }
 
     [Fact]

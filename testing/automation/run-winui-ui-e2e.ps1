@@ -49,6 +49,36 @@ function Find-ElementByAutomationId {
     throw "UI element '$AutomationId' was not found."
 }
 
+function Find-MoreNavigationItem {
+    param([System.Windows.Automation.AutomationElement] $Root)
+
+    try {
+        return Find-ElementByAutomationId $Root 'MoreNavigationButton' -TimeoutSeconds 5
+    }
+    catch {
+        $elements = $Root.FindAll(
+            [System.Windows.Automation.TreeScope]::Descendants,
+            [System.Windows.Automation.Condition]::TrueCondition
+        )
+        $candidates = @($elements | Where-Object {
+            $_.Current.Name -eq 'More' -or $_.Current.AutomationId -like '*NavigationButton'
+        })
+        foreach ($candidate in $candidates) {
+            $state = $candidate.Current
+            Write-Host "Navigation control: '$($state.Name)' id='$($state.AutomationId)' class='$($state.ClassName)' offscreen=$($state.IsOffscreen)"
+        }
+        $more = @($candidates | Where-Object {
+            $_.Current.Name -eq 'More' -and
+            $_.Current.ClassName -match 'NavigationViewItem' -and
+            -not $_.Current.IsOffscreen
+        })
+        if ($more.Count -eq 1) {
+            return $more[0]
+        }
+        throw
+    }
+}
+
 function Invoke-Element {
     param([System.Windows.Automation.AutomationElement] $Element)
 
@@ -357,6 +387,29 @@ try {
     }
     Invoke-Element (Find-ElementByAutomationId $window 'SettingsBackButton')
 
+    Write-Host 'Verifying Classic extensions are opt-in'
+    Invoke-Element (Find-ElementByAutomationId $window 'ExtensionsSettingsEntry')
+    $title = (Find-ElementByAutomationId $window 'SettingsTitle').Current.Name
+    if ($title -ne 'Extensions') {
+        throw "Expected the Extensions settings page; found '$title'."
+    }
+    foreach ($id in @('EnableGitRepositories', 'EnableDrivers')) {
+        $element = Find-ElementByAutomationId $window $id
+        try {
+            $toggle = [System.Windows.Automation.TogglePattern]$element.GetCurrentPattern(
+                [System.Windows.Automation.TogglePattern]::Pattern
+            )
+        }
+        catch {
+            $patterns = @($element.GetSupportedPatterns() | ForEach-Object { $_.ProgrammaticName }) -join ', '
+            throw "Extensions control '$id' ($($element.Current.ClassName)) lacks TogglePattern. Available patterns: $patterns"
+        }
+        if ($toggle.Current.ToggleState -ne [System.Windows.Automation.ToggleState]::Off) {
+            throw "$id was enabled by default."
+        }
+    }
+    Invoke-Element (Find-ElementByAutomationId $window 'SettingsBackButton')
+
     Invoke-Element (Find-ElementByAutomationId $window 'OperationsSettingsEntry' -TimeoutSeconds 120)
     [void](Find-ElementByAutomationId $window 'InstallerFileNameScheme')
     [void](Find-ElementByAutomationId $window 'ExpandEnvVarsWithPercentSyntax')
@@ -402,6 +455,24 @@ try {
     Invoke-Element (Find-ElementByAutomationId $window 'ManagerHealthEntry')
     [void](Find-ElementByAutomationId $window 'ManagerHealthFilter')
     [void](Find-ElementByAutomationId $window 'ManagerHealthCheckAgain')
+
+    Write-Host 'Opening More and its Manager Health tool'
+    # The default CI window can clip the last footer item.
+    $windowPattern = [System.Windows.Automation.WindowPattern]$window.GetCurrentPattern(
+        [System.Windows.Automation.WindowPattern]::Pattern
+    )
+    if ($windowPattern.Current.CanMaximize) {
+        $windowPattern.SetWindowVisualState([System.Windows.Automation.WindowVisualState]::Maximized)
+    }
+    (Find-MoreNavigationItem $window).SetFocus()
+    [System.Windows.Forms.SendKeys]::SendWait('{ENTER}')
+    [void](Find-ElementByAutomationId $window 'MoreTileOwnLog')
+    Invoke-Element (Find-ElementByAutomationId $window 'MoreTileManagerHealth')
+    [void](Find-ElementByAutomationId $window 'ManagerHealthFilter')
+    # More remains selected while its tool is open. Use a real invocation, not UIA Select.
+    (Find-MoreNavigationItem $window).SetFocus()
+    [System.Windows.Forms.SendKeys]::SendWait('{ENTER}')
+    [void](Find-ElementByAutomationId $window 'MoreTileManagerHealth')
 
     Stop-Process -Id $appProcess.Id -Force -ErrorAction SilentlyContinue
     $appProcess = Start-Process `

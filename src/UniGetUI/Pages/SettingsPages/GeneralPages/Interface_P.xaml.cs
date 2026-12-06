@@ -49,6 +49,11 @@ namespace UniGetUI.Pages.SettingsPages.GeneralPages
             _ = LoadIconCacheSize();
         }
 
+        internal static event Action? NavigationResetRequested;
+
+        private void ResetNavigationOrder_Click(object? sender, EventArgs e) =>
+            NavigationResetRequested?.Invoke();
+
         public bool CanGoBack => true;
 
         public string ShortTitle => CoreTools.Translate("User interface preferences");

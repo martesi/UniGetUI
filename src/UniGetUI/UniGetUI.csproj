@@ -401,6 +401,8 @@
         <ProjectReference Include="..\ExternalLibraries.FilePickers\ExternalLibraries.FilePickers.csproj" />
         <ProjectReference Include="..\UniGetUI.AgentSkills.Cli\UniGetUI.AgentSkills.Cli.csproj" />
         <ProjectReference Include="..\UniGetUI.Extensions.AgentSkills\UniGetUI.Extensions.AgentSkills.csproj" />
+        <ProjectReference Include="..\UniGetUI.Extensions.Drivers\UniGetUI.Extensions.Drivers.csproj" />
+        <ProjectReference Include="..\UniGetUI.Extensions.GitRepositories\UniGetUI.Extensions.GitRepositories.csproj" />
         <ProjectReference Include="..\UniGetUI.Core.Classes\UniGetUI.Core.Classes.csproj" />
         <ProjectReference Include="..\UniGetUI.Core.Data\UniGetUI.Core.Data.csproj" />
         <ProjectReference Include="..\UniGetUI.Core.IconStore\UniGetUI.Core.IconEngine.csproj" />
