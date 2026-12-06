@@ -310,20 +310,8 @@ internal sealed class WinGetPkgOperationHelper : BasePkgOperationHelper
                 options,
                 operation
             );
-            if (
-                installOptions?.ElevationRequirement
-                is ElevationRequirement.ElevationRequired
-                    or ElevationRequirement.ElevatesSelf
-            )
-            {
-                Logger.Info(
-                    $"WinGet package {package.Id} requires elevation, forcing administrator rights..."
-                );
-                package.OverridenOptions.RunAsAdministrator = true;
-            }
-            else if (
-                installOptions?.ElevationRequirement is ElevationRequirement.ElevationProhibited
-            )
+            ElevationRequirement? requirement = installOptions?.ElevationRequirement;
+            if (requirement is ElevationRequirement.ElevationProhibited)
             {
                 if (CoreTools.IsAdministrator())
                     throw new OperationPreconditionException(
@@ -350,11 +338,21 @@ internal sealed class WinGetPkgOperationHelper : BasePkgOperationHelper
                 package.OverridenOptions.RunAsAdministrator = false;
             }
             else if (
-                installOptions?.Scope is PackageInstallerScope.System /* or PackageInstallerScope.Unknown*/
+                PreElevatesInstaller(
+                    requirement,
+                    installOptions?.Scope,
+                    GetPreElevationTargetScope(
+                        GetEffectiveScope(package, options, operation),
+                        operation,
+                        () => NativePackageHandler.GetInstalledScope(package)
+                    )
+                )
             )
             {
                 Logger.Info(
-                    $"WinGet package {package.Id} is installed on a system-wide scope, forcing administrator rights..."
+                    requirement is ElevationRequirement.ElevationRequired or ElevationRequirement.ElevatesSelf
+                        ? $"WinGet package {package.Id} requires elevation, forcing administrator rights..."
+                        : $"WinGet package {package.Id} is installed on a system-wide scope, forcing administrator rights..."
                 );
                 package.OverridenOptions.RunAsAdministrator = true;
             }
@@ -368,6 +366,38 @@ internal sealed class WinGetPkgOperationHelper : BasePkgOperationHelper
             Logger.Error(ex);
         }
 
+    }
+
+    internal static bool PreElevatesInstaller(
+        ElevationRequirement? requirement,
+        PackageInstallerScope? installerScope,
+        string? targetScope
+    ) =>
+        requirement is ElevationRequirement.ElevationRequired
+        || (
+            requirement is not ElevationRequirement.ElevationProhibited
+            && targetScope is not PackageScope.User
+            && (
+                requirement is ElevationRequirement.ElevatesSelf
+                || installerScope is PackageInstallerScope.System /* or PackageInstallerScope.Unknown*/
+            )
+        );
+
+    internal static string? GetPreElevationTargetScope(
+        string? effectiveScope,
+        OperationType operation,
+        Func<string?> installedScope
+    )
+    {
+        if (effectiveScope is not null || operation is OperationType.Install)
+            return effectiveScope;
+
+        return installedScope()?.Trim().ToLowerInvariant() switch
+        {
+            "user" => PackageScope.User,
+            "system" or "machine" => PackageScope.Machine,
+            _ => null,
+        };
     }
 
     protected override OperationVeredict _getOperationResult(
