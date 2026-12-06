@@ -342,7 +342,7 @@ internal sealed class WinGetPkgOperationHelper : BasePkgOperationHelper
                     requirement,
                     installOptions?.Scope,
                     GetPreElevationTargetScope(
-                        GetEffectiveScope(package, options, operation),
+                        GetEffectiveScope(package, options),
                         operation,
                         () => NativePackageHandler.GetInstalledScope(package)
                     )

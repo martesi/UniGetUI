@@ -307,7 +307,13 @@ namespace UniGetUI.PackageEngine.Operations
             List<string> Output
         )
         {
-            var result = Package.Manager.OperationHelper.GetResult(Package, CommandRole, Output, ReturnCode);
+            var result = Package.Manager.OperationHelper.GetResult(
+                Package,
+                CommandRole,
+                Output,
+                ReturnCode,
+                Options
+            );
             if (result is OperationVeredict.Failure
                 && Output.Any(line => line.Contains("[WinError 32]", StringComparison.Ordinal)))
             {
