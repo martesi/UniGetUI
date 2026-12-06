@@ -41,6 +41,11 @@ namespace UniGetUI.Interface
         OperationHistory,
         Help,
         Null, // Used for initializers
+        More,
+        ManagerHealth,
+        AgentSkills,
+        GitRepositories,
+        Drivers,
     }
 
     public sealed partial class MainView : UserControl
@@ -75,7 +80,8 @@ namespace UniGetUI.Interface
             InstalledPage = new InstalledPackagesPage();
             BundlesPage = new PackageBundlesPage();
 
-            MoreNavButtonMenu.Closed += (_, _) => SelectNavButtonForPage(CurrentPage_t);
+            InitializeMoreNavigation();
+            InitializeClassicExtensions();
             KeyDown += (s, e) =>
             {
                 if (e.KeyStatus.WasKeyDown)
@@ -94,11 +100,7 @@ namespace UniGetUI.Interface
                 Page currentPage = GetPageForType(CurrentPage_t);
                 if (e.Key is VirtualKey.Tab && IS_CONTROL_PRESSED)
                 {
-                    NavigateTo(
-                        IS_SHIFT_PRESSED
-                            ? GetPreviousPage(CurrentPage_t)
-                            : GetNextPage(CurrentPage_t)
-                    );
+                    NavigateTo(AdjacentSidebarPage(CurrentPage_t, IS_SHIFT_PRESSED));
                 }
                 else if (!IS_CONTROL_PRESSED && !IS_SHIFT_PRESSED && e.Key == VirtualKey.F1)
                 {
@@ -147,6 +149,7 @@ namespace UniGetUI.Interface
                     UpdatesBadge.Value = UpgradablePackagesLoader.Instance.Count();
                     UpdatesBadge.Visibility =
                         UpdatesBadge.Value > 0 ? Visibility.Visible : Visibility.Collapsed;
+                    RefreshMoreBadges();
                 });
             UpdatesBadge.Value = UpgradablePackagesLoader.Instance.Count();
             UpdatesBadge.Visibility =
@@ -162,6 +165,7 @@ namespace UniGetUI.Interface
             BundlesBadge.Visibility = BundlesPage.HasUnsavedChanges
                 ? Visibility.Visible
                 : Visibility.Collapsed;
+            RefreshMoreBadges();
 
             /*
              * End connecting stuff together
@@ -234,48 +238,10 @@ namespace UniGetUI.Interface
                 PageType.ManagerLog => ManagerLogPage ??= new ManagerLogsPage(),
                 PageType.OperationHistory => OperationHistoryPage ??= new OperationHistoryPage(),
                 PageType.Help => HelpPage ??= new HelpPage(),
+                PageType.More => GetMorePage(),
+                PageType.ManagerHealth => _moreManagerHealthPage ??= new ManagerHealthPage(),
                 PageType.Null => throw new InvalidCastException("Page type is Null"),
-                _ => throw new InvalidDataException($"Unknown page type {type}"),
-            };
-
-        private static PageType GetNextPage(PageType type) =>
-            type switch
-            {
-                // Default loop
-                PageType.Discover => PageType.Updates,
-                PageType.Updates => PageType.Installed,
-                PageType.Installed => PageType.Bundles,
-                PageType.Bundles => PageType.Settings,
-                PageType.Settings => PageType.Managers,
-                PageType.Managers => PageType.Discover,
-
-                // "Extra" pages
-                PageType.OperationHistory => PageType.Discover,
-                PageType.OwnLog => PageType.Discover,
-                PageType.ManagerLog => PageType.Discover,
-                PageType.Help => PageType.Discover,
-                PageType.Null => PageType.Discover,
-                _ => throw new InvalidDataException($"Unknown page type {type}"),
-            };
-
-        private static PageType GetPreviousPage(PageType type) =>
-            type switch
-            {
-                // Default loop
-                PageType.Discover => PageType.Settings,
-                PageType.Updates => PageType.Discover,
-                PageType.Installed => PageType.Updates,
-                PageType.Bundles => PageType.Installed,
-                PageType.Settings => PageType.Bundles,
-                PageType.Managers => PageType.Settings,
-
-                // "Extra" pages
-                PageType.OperationHistory => PageType.Discover,
-                PageType.OwnLog => PageType.Discover,
-                PageType.ManagerLog => PageType.Discover,
-                PageType.Help => PageType.Discover,
-                PageType.Null => PageType.Discover,
-                _ => throw new InvalidDataException($"Unknown page type {type}"),
+                _ => GetExtensionPage(type),
             };
 
         private void SettingsNavButton_Click(object sender, EventArgs e) =>
@@ -288,22 +254,23 @@ namespace UniGetUI.Interface
 
         private void SelectNavButtonForPage(PageType page)
         {
-            _lastNavItemSelectionWasAuto = true;
-            NavView.SelectedItem = page switch
+            bool wasAutomatic = _lastNavItemSelectionWasAuto;
+            try
             {
-                PageType.Discover => DiscoverNavBtn,
-                PageType.Updates => UpdatesNavBtn,
-                PageType.Installed => InstalledNavBtn,
-                PageType.Bundles => BundlesNavBtn,
-                PageType.Settings => SettingsNavBtn,
-                PageType.Managers => ManagersNavBtn,
-                _ => MoreNavBtn,
-            };
-            _lastNavItemSelectionWasAuto = false;
+                _lastNavItemSelectionWasAuto = true;
+                NavView.SelectedItem = page switch
+                {
+                    PageType.Settings => SettingsNavBtn,
+                    PageType.Managers => ManagersNavBtn,
+                    _ => NavView.MenuItems.OfType<CustomNavViewItem>()
+                        .FirstOrDefault(item => item.Tag == page) ?? MoreNavBtn,
+                };
+            }
+            finally
+            {
+                _lastNavItemSelectionWasAuto = wasAutomatic;
+            }
         }
-
-        private void AboutNavButton_Click(object sender, RoutedEventArgs e) =>
-            _ = _aboutNavButton_Click();
 
         private async Task _aboutNavButton_Click()
         {
@@ -365,7 +332,7 @@ namespace UniGetUI.Interface
             {
                 navPage.GoBack();
             }
-            else
+            else if (NavigationHistory.Count > 0)
             {
                 NavigateTo(NavigationHistory.Last(), toHistory: false);
                 NavigationHistory.RemoveAt(NavigationHistory.Count - 1);
@@ -376,9 +343,6 @@ namespace UniGetUI.Interface
                 );
             }
         }
-
-        private void ReleaseNotesMenu_Click(object sender, RoutedEventArgs e) =>
-            _ = DialogHelper.ShowReleaseNotes();
 
         // Show the changelog the first time the app runs after being updated to a newer build
         private static void ShowReleaseNotesIfUpdated()
@@ -397,16 +361,11 @@ namespace UniGetUI.Interface
             }
         }
 
-        private void CheckForUpdates_Click(object sender, RoutedEventArgs e)
+        private void CheckForUpdates()
         {
             var mainWindow = MainApp.Instance.MainWindow;
             _ = AutoUpdater.CheckAndInstallUpdates(mainWindow, mainWindow.UpdatesBanner, true, false, true);
         }
-
-        private void OperationHistoryMenu_Click(object sender, RoutedEventArgs e) =>
-            NavigateTo(PageType.OperationHistory);
-
-        private void ManagerLogsMenu_Click(object sender, RoutedEventArgs e) => OpenManagerLogs();
 
         public void OpenManagerLogs(IPackageManager? manager = null)
         {
@@ -431,16 +390,11 @@ namespace UniGetUI.Interface
         public void UniGetUILogs_Click(object sender, RoutedEventArgs e) =>
             NavigateTo(PageType.OwnLog);
 
-        private void HelpMenu_Click(object sender, RoutedEventArgs e) => ShowHelp();
-
         public void ShowHelp(string uriAttachment = "")
         {
             NavigateTo(PageType.Help);
             HelpPage?.NavigateTo(uriAttachment);
         }
-
-        private void QuitUniGetUI_Click(object sender, RoutedEventArgs e) =>
-            MainApp.Instance.DisposeAndQuit();
 
         private bool ResizingOPLayout;
         private int OpListChanges;
@@ -597,16 +551,10 @@ namespace UniGetUI.Interface
             }
         }
 
-        private void MoreNavBtn_Tapped(
-            object sender,
-            Microsoft.UI.Xaml.Input.TappedRoutedEventArgs e
-        )
+        private void NavigationView_ItemInvoked(NavigationView sender, NavigationViewItemInvokedEventArgs args)
         {
-            (VersionMenuItem as MenuFlyoutItem).Text = CoreTools.Translate(
-                "UniGetUI Version {0}",
-                CoreData.VersionName
-            );
-            MoreNavButtonMenu.ShowAt(sender as FrameworkElement);
+            if (args.InvokedItemContainer is CustomNavViewItem { Tag: PageType.More })
+                NavigateTo(PageType.More);
         }
 
         internal void LoadBundleFromFile(string param)

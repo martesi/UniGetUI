@@ -1,12 +1,12 @@
 # UniGetUI Classic
 
-This branch preserves the WinUI frontend that shipped in UniGetUI v2026.2.1 while selectively backporting package-engine, security, and backend fixes from upstream.
+This branch preserves the WinUI frontend that shipped in UniGetUI v2026.2.1 while following applicable upstream Windows features and fixes. Classic implements user-facing changes in WinUI, using the shared upstream backend where practical.
 
 ## Branch model
 
 - `upstream`: moving mirror of Devolutions/UniGetUI.
 - `main`: Classic line, rooted at upstream `v2026.2.1` commit `68411409d001b9f34cfb896af1543a1d7067ca5e`.
-- Import upstream fixes selectively; do not merge `upstream` wholesale into `main`.
+- Port applicable upstream features and fixes in scoped commits; do not merge `upstream` wholesale into `main`.
 
 ## Maintenance model
 

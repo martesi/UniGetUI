@@ -67,6 +67,13 @@
         Text="Manage UniGetUI autostart behaviour from the Settings app"
       />
 
+      <widgets:ButtonCard
+        ButtonText="Reset"
+        Click="ResetNavigationOrder_Click"
+        Text="Navigation menu order"
+        UnderText="Restore the default order and return pages to the sidebar"
+      />
+
       <widgets:TranslatedTextBlock Margin="4,32,4,8" FontWeight="SemiBold" Text="Package lists" />
 
       <widgets:CheckboxCard

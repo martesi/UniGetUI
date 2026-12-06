@@ -137,6 +137,15 @@
       />
       <UserControl Height="16" />
       <widgets:SettingsPageButton
+        AutomationProperties.AutomationId="ExtensionsSettingsEntry"
+        Click="Extensions"
+        CornerRadius="8"
+        Icon="Package"
+        Text="Extensions"
+        UnderText="Enable or disable optional features"
+      />
+      <UserControl Height="8" />
+      <widgets:SettingsPageButton
         AutomationProperties.AutomationId="AgentSkillsSettingsEntry"
         Click="AgentSkills"
         CornerRadius="8"

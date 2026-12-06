@@ -78,7 +78,7 @@ public sealed partial class AgentSkillsPage : Page, ISettingsPage
         ExtensionEnabled.IsOn = Settings.Get(Settings.K.EnableAgentSkills);
         ExtensionEnabled.Toggled += (_, _) =>
         {
-            Settings.Set(Settings.K.EnableAgentSkills, ExtensionEnabled.IsOn);
+            ExtensionsPage.SetExtensionEnabled(Settings.K.EnableAgentSkills, ExtensionEnabled.IsOn);
             _library.Visibility = ExtensionEnabled.IsOn ? Visibility.Visible : Visibility.Collapsed;
             if (ExtensionEnabled.IsOn)
             {

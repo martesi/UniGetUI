@@ -403,6 +403,14 @@ try {
     [void](Find-ElementByAutomationId $window 'ManagerHealthFilter')
     [void](Find-ElementByAutomationId $window 'ManagerHealthCheckAgain')
 
+    Write-Host 'Opening More and its Manager Health tool'
+    Invoke-Element (Find-ElementByAutomationId $window 'MoreNavigationButton')
+    [void](Find-ElementByAutomationId $window 'MoreTileOwnLog')
+    Invoke-Element (Find-ElementByAutomationId $window 'MoreTileManagerHealth')
+    [void](Find-ElementByAutomationId $window 'ManagerHealthFilter')
+    Invoke-Element (Find-ElementByAutomationId $window 'MoreNavigationButton')
+    [void](Find-ElementByAutomationId $window 'MoreTileManagerHealth')
+
     Stop-Process -Id $appProcess.Id -Force -ErrorAction SilentlyContinue
     $appProcess = Start-Process `
         -FilePath $executable `
