@@ -64,6 +64,7 @@
       </Button>
       <TextBlock
         Name="SettingsTitle"
+        AutomationProperties.AutomationId="SettingsTitle"
         Grid.Column="1"
         HorizontalAlignment="Stretch"
         VerticalAlignment="Center"

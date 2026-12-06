@@ -359,10 +359,21 @@ try {
 
     Write-Host 'Verifying Classic extensions are opt-in'
     Invoke-Element (Find-ElementByAutomationId $window 'ExtensionsSettingsEntry')
+    $title = (Find-ElementByAutomationId $window 'SettingsTitle').Current.Name
+    if ($title -ne 'Extensions') {
+        throw "Expected the Extensions settings page; found '$title'."
+    }
     foreach ($id in @('EnableGitRepositories', 'EnableDrivers')) {
-        $toggle = [System.Windows.Automation.TogglePattern](Find-ToggleByAutomationId $window $id).GetCurrentPattern(
-            [System.Windows.Automation.TogglePattern]::Pattern
-        )
+        $element = Find-ElementByAutomationId $window $id
+        try {
+            $toggle = [System.Windows.Automation.TogglePattern]$element.GetCurrentPattern(
+                [System.Windows.Automation.TogglePattern]::Pattern
+            )
+        }
+        catch {
+            $patterns = @($element.GetSupportedPatterns() | ForEach-Object { $_.ProgrammaticName }) -join ', '
+            throw "Extensions control '$id' ($($element.Current.ClassName)) lacks TogglePattern. Available patterns: $patterns"
+        }
         if ($toggle.Current.ToggleState -ne [System.Windows.Automation.ToggleState]::Off) {
             throw "$id was enabled by default."
         }

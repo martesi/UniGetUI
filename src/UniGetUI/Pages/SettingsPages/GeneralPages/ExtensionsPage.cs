@@ -7,10 +7,8 @@ using UniGetUI.Core.Tools;
 
 namespace UniGetUI.Pages.SettingsPages.GeneralPages;
 
-public sealed class ExtensionsPage : Page, ISettingsPage
+public sealed partial class ExtensionsPage : Page, ISettingsPage
 {
-    private readonly StackPanel _entries = new() { Spacing = 12 };
-
     public bool CanGoBack => true;
 
     public string ShortTitle => CoreTools.Translate("Extensions");
@@ -36,44 +34,39 @@ public sealed class ExtensionsPage : Page, ISettingsPage
 
     public ExtensionsPage()
     {
-        Content = new ScrollViewer { Content = _entries };
+        InitializeComponent();
+        BindExtension(AgentSkillsToggle, AgentSkillsOpen, "Agent Skills & Plugins", Settings.K.EnableAgentSkills, typeof(AgentSkillsPage));
+        BindExtension(GitRepositoriesToggle, GitRepositoriesOpen, "Git Repositories", Settings.K.EnableGitRepositories, typeof(GitRepositoriesPage));
+        BindExtension(DriversToggle, DriversOpen, "Drivers", Settings.K.EnableDrivers, typeof(DriversPage));
     }
 
     protected override void OnNavigatedTo(NavigationEventArgs e)
     {
         base.OnNavigatedTo(e);
-        _entries.Children.Clear();
-        AddExtension("Agent Skills & Plugins", Settings.K.EnableAgentSkills, typeof(AgentSkillsPage));
-        AddExtension("Git Repositories", Settings.K.EnableGitRepositories, typeof(GitRepositoriesPage));
-        AddExtension("Drivers", Settings.K.EnableDrivers, typeof(DriversPage));
+        RefreshExtension(AgentSkillsToggle, AgentSkillsOpen, Settings.K.EnableAgentSkills);
+        RefreshExtension(GitRepositoriesToggle, GitRepositoriesOpen, Settings.K.EnableGitRepositories);
+        RefreshExtension(DriversToggle, DriversOpen, Settings.K.EnableDrivers);
     }
 
-    private void AddExtension(string title, Settings.K key, Type page)
+    private static void RefreshExtension(ToggleSwitch toggle, Button open, Settings.K key)
+    {
+        toggle.IsOn = Settings.Get(key);
+        open.IsEnabled = toggle.IsOn;
+    }
+
+    private void BindExtension(ToggleSwitch toggle, Button open, string title, Settings.K key, Type page)
     {
         string name = CoreTools.Translate(title);
-        var toggle = new ToggleSwitch
-        {
-            Header = name,
-            IsOn = Settings.Get(key),
-        };
-        AutomationProperties.SetAutomationId(toggle, key.ToString());
-        var open = new Button
-        {
-            Content = CoreTools.Translate("Open"),
-            IsEnabled = toggle.IsOn,
-        };
+        toggle.Header = name;
+        AutomationProperties.SetName(toggle, name);
+        open.Content = CoreTools.Translate("Open");
         AutomationProperties.SetName(open, name);
-        AutomationProperties.SetAutomationId(open, $"Open{key}");
+        RefreshExtension(toggle, open, key);
         toggle.Toggled += (_, _) =>
         {
             SetExtensionEnabled(key, toggle.IsOn);
             open.IsEnabled = toggle.IsOn;
         };
         open.Click += (_, _) => NavigationRequested?.Invoke(this, page);
-
-        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12 };
-        row.Children.Add(toggle);
-        row.Children.Add(open);
-        _entries.Children.Add(row);
     }
 }
