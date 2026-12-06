@@ -357,6 +357,18 @@ try {
     }
     Invoke-Element (Find-ElementByAutomationId $window 'SettingsBackButton')
 
+    Write-Host 'Verifying Classic extensions are opt-in'
+    Invoke-Element (Find-ElementByAutomationId $window 'ExtensionsSettingsEntry')
+    foreach ($id in @('EnableGitRepositories', 'EnableDrivers')) {
+        $toggle = [System.Windows.Automation.TogglePattern](Find-ToggleByAutomationId $window $id).GetCurrentPattern(
+            [System.Windows.Automation.TogglePattern]::Pattern
+        )
+        if ($toggle.Current.ToggleState -ne [System.Windows.Automation.ToggleState]::Off) {
+            throw "$id was enabled by default."
+        }
+    }
+    Invoke-Element (Find-ElementByAutomationId $window 'SettingsBackButton')
+
     Invoke-Element (Find-ElementByAutomationId $window 'OperationsSettingsEntry' -TimeoutSeconds 120)
     [void](Find-ElementByAutomationId $window 'InstallerFileNameScheme')
     [void](Find-ElementByAutomationId $window 'ExpandEnvVarsWithPercentSyntax')
@@ -408,7 +420,9 @@ try {
     [void](Find-ElementByAutomationId $window 'MoreTileOwnLog')
     Invoke-Element (Find-ElementByAutomationId $window 'MoreTileManagerHealth')
     [void](Find-ElementByAutomationId $window 'ManagerHealthFilter')
-    Invoke-Element (Find-ElementByAutomationId $window 'MoreNavigationButton')
+    # More remains selected while its tool is open. Use a real invocation, not UIA Select.
+    (Find-ElementByAutomationId $window 'MoreNavigationButton').SetFocus()
+    [System.Windows.Forms.SendKeys]::SendWait('{ENTER}')
     [void](Find-ElementByAutomationId $window 'MoreTileManagerHealth')
 
     Stop-Process -Id $appProcess.Id -Force -ErrorAction SilentlyContinue

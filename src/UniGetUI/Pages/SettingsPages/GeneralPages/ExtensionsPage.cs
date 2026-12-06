@@ -63,6 +63,7 @@ public sealed class ExtensionsPage : Page, ISettingsPage
             IsEnabled = toggle.IsOn,
         };
         AutomationProperties.SetName(open, name);
+        AutomationProperties.SetAutomationId(open, $"Open{key}");
         toggle.Toggled += (_, _) =>
         {
             SetExtensionEnabled(key, toggle.IsOn);
