@@ -51,7 +51,7 @@ namespace UniGetUI.Pages.SettingsPages.GeneralPages
 
         internal static event Action? NavigationResetRequested;
 
-        private void ResetNavigationOrder_Click(object sender, Microsoft.UI.Xaml.RoutedEventArgs e) =>
+        private void ResetNavigationOrder_Click(object? sender, EventArgs e) =>
             NavigationResetRequested?.Invoke();
 
         public bool CanGoBack => true;
