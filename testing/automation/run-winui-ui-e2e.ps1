@@ -49,6 +49,36 @@ function Find-ElementByAutomationId {
     throw "UI element '$AutomationId' was not found."
 }
 
+function Find-MoreNavigationItem {
+    param([System.Windows.Automation.AutomationElement] $Root)
+
+    try {
+        return Find-ElementByAutomationId $Root 'MoreNavigationButton' -TimeoutSeconds 5
+    }
+    catch {
+        $elements = $Root.FindAll(
+            [System.Windows.Automation.TreeScope]::Descendants,
+            [System.Windows.Automation.Condition]::TrueCondition
+        )
+        $candidates = @($elements | Where-Object {
+            $_.Current.Name -eq 'More' -or $_.Current.AutomationId -like '*NavigationButton'
+        })
+        foreach ($candidate in $candidates) {
+            $state = $candidate.Current
+            Write-Host "Navigation control: '$($state.Name)' id='$($state.AutomationId)' class='$($state.ClassName)' offscreen=$($state.IsOffscreen)"
+        }
+        $more = @($candidates | Where-Object {
+            $_.Current.Name -eq 'More' -and
+            $_.Current.ClassName -match 'NavigationViewItem' -and
+            -not $_.Current.IsOffscreen
+        })
+        if ($more.Count -eq 1) {
+            return $more[0]
+        }
+        throw
+    }
+}
+
 function Invoke-Element {
     param([System.Windows.Automation.AutomationElement] $Element)
 
@@ -427,12 +457,20 @@ try {
     [void](Find-ElementByAutomationId $window 'ManagerHealthCheckAgain')
 
     Write-Host 'Opening More and its Manager Health tool'
-    Invoke-Element (Find-ElementByAutomationId $window 'MoreNavigationButton')
+    # The default CI window can clip the last footer item.
+    $windowPattern = [System.Windows.Automation.WindowPattern]$window.GetCurrentPattern(
+        [System.Windows.Automation.WindowPattern]::Pattern
+    )
+    if ($windowPattern.Current.CanMaximize) {
+        $windowPattern.SetWindowVisualState([System.Windows.Automation.WindowVisualState]::Maximized)
+    }
+    (Find-MoreNavigationItem $window).SetFocus()
+    [System.Windows.Forms.SendKeys]::SendWait('{ENTER}')
     [void](Find-ElementByAutomationId $window 'MoreTileOwnLog')
     Invoke-Element (Find-ElementByAutomationId $window 'MoreTileManagerHealth')
     [void](Find-ElementByAutomationId $window 'ManagerHealthFilter')
     # More remains selected while its tool is open. Use a real invocation, not UIA Select.
-    (Find-ElementByAutomationId $window 'MoreNavigationButton').SetFocus()
+    (Find-MoreNavigationItem $window).SetFocus()
     [System.Windows.Forms.SendKeys]::SendWait('{ENTER}')
     [void](Find-ElementByAutomationId $window 'MoreTileManagerHealth')
 

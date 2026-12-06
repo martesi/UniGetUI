@@ -318,11 +318,12 @@
         Text="Package managers"
       />
       <controls1:CustomNavViewItem
+        AutomationProperties.AccessibilityView="Control"
+        AutomationProperties.AutomationId="MoreNavigationButton"
         x:Name="MoreNavBtn"
         Icon="More"
         IconSize="20"
         Tag="More"
-        AutomationProperties.AutomationId="MoreNavigationButton"
         Text="More"
       />
     </NavigationView.FooterMenuItems>
