@@ -190,8 +190,9 @@ public sealed partial class MoreNavigationPage : Page
         }
         for (int i = 0; i < grid.Children.Count; i++)
         {
-            Grid.SetRow(grid.Children[i], i / columns);
-            Grid.SetColumn(grid.Children[i], i % columns);
+            if (grid.Children[i] is not FrameworkElement tile) continue;
+            Grid.SetRow(tile, i / columns);
+            Grid.SetColumn(tile, i % columns);
         }
     }
 
