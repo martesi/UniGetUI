@@ -47,8 +47,9 @@ namespace UniGetUI.Interface
         public MainView NavigationPage = null!;
         public bool IsInterfaceVisible => MainContentFrame.Content is not null;
         public bool BlockLoading;
+        private const string AppTitle = "UniGetUI";
+        private const string TitleSeparator = " - ";
         private string _currentSubtitle = "";
-        private int _currentSubtitlePxLength;
 
         public int LoadingDialogCount;
 
@@ -212,11 +213,10 @@ namespace UniGetUI.Interface
         private void AddToSubtitle(string line)
         {
             if (_currentSubtitle.Length > 0)
-                _currentSubtitle += " - ";
+                _currentSubtitle += TitleSeparator;
             _currentSubtitle += line;
-            _currentSubtitlePxLength = _currentSubtitle.Length * 4;
-            Title = "UniGetUI - " + _currentSubtitle;
-            TitleBar.Subtitle = subtitleCollapsed is true ? "" : _currentSubtitle;
+            Title = AppTitle + TitleSeparator + _currentSubtitle;
+            UpdateTitleBarText(TitleBar.ActualWidth);
         }
 
         public void HandleNotificationActivation(AppNotificationActivatedEventArgs args)
@@ -1146,52 +1146,34 @@ namespace UniGetUI.Interface
 
         public void GoBack() => NavigationPage?.NavigateBack();
 
-        private bool? subtitleCollapsed;
-        private bool? titleCollapsed;
         private const int DYNAMIC_SEARCHBOX_LIMIT = 800;
         private const int HIDE_TITLE_LIMIT = 870;
         private const int MIN_SEARCHBOX_W = 50;
         private const int MAX_SEARCHBOX_W = 400;
 
+        private void UpdateTitleBarText(double width)
+        {
+            // Put both labels in one WinUI text run so they share a baseline.
+            string caption = AppTitle;
+            if (width > 0 && width < HIDE_TITLE_LIMIT)
+                caption = "";
+            else if (_currentSubtitle.Length > 0
+                && (width == 0 || width >= HIDE_TITLE_LIMIT + (_currentSubtitle.Length + TitleSeparator.Length) * 4))
+                caption += TitleSeparator + _currentSubtitle;
+
+            if (TitleBar.Title != caption)
+                TitleBar.Title = caption;
+        }
+
         private void TitleBar_SizeChanged(object sender, SizeChangedEventArgs e)
         {
-            if (TitleBar.ActualWidth <= DYNAMIC_SEARCHBOX_LIMIT)
-            {
-                GlobalSearchBox.Width = Math.Max(
-                    MIN_SEARCHBOX_W,
-                    MAX_SEARCHBOX_W - (DYNAMIC_SEARCHBOX_LIMIT - TitleBar.ActualWidth)
-                );
-            }
-
-            if (titleCollapsed is not true && TitleBar.ActualWidth < HIDE_TITLE_LIMIT)
-            {
-                TitleBar.Title = "";
-                titleCollapsed = true;
-            }
-            else if (titleCollapsed is not false && TitleBar.ActualWidth > HIDE_TITLE_LIMIT)
-            {
-                TitleBar.Title = "UniGetUI";
-                GlobalSearchBox.Width = MAX_SEARCHBOX_W;
-                titleCollapsed = false;
-            }
-
-            if (
-                subtitleCollapsed is not true
-                && TitleBar.ActualWidth < (HIDE_TITLE_LIMIT + _currentSubtitlePxLength)
-            )
-            {
-                TitleBar.Subtitle = "";
-                subtitleCollapsed = true;
-            }
-            else if (
-                subtitleCollapsed is not false
-                && TitleBar.ActualWidth > (HIDE_TITLE_LIMIT + _currentSubtitlePxLength)
-            )
-            {
-                TitleBar.Subtitle = _currentSubtitle;
-                GlobalSearchBox.Width = MAX_SEARCHBOX_W;
-                subtitleCollapsed = false;
-            }
+            double width = e.NewSize.Width;
+            GlobalSearchBox.Width = Math.Clamp(
+                MAX_SEARCHBOX_W - (DYNAMIC_SEARCHBOX_LIMIT - width),
+                MIN_SEARCHBOX_W,
+                MAX_SEARCHBOX_W
+            );
+            UpdateTitleBarText(width);
         }
     }
 
