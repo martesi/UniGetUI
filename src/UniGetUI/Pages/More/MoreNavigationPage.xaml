@@ -7,6 +7,11 @@
   <ScrollViewer Background="Transparent" HorizontalScrollMode="Disabled" HorizontalScrollBarVisibility="Disabled">
     <StackPanel Padding="16,12,16,20" Spacing="16">
       <TextBlock x:Name="PageTitle" Style="{ThemeResource TitleTextBlockStyle}" />
+      <DropDownButton x:Name="SidebarPagesButton" AutomationProperties.AutomationId="SidebarPagesButton">
+        <DropDownButton.Flyout>
+          <MenuFlyout x:Name="SidebarPagesMenu" Opening="SidebarPagesMenu_Opening" />
+        </DropDownButton.Flyout>
+      </DropDownButton>
       <StackPanel Spacing="8">
         <TextBlock x:Name="PagesTitle" Style="{ThemeResource SubtitleTextBlockStyle}" />
         <Grid x:Name="PageTiles" ColumnSpacing="8" RowSpacing="8" />
