@@ -61,7 +61,7 @@ public class NavigationPlacementTests
         Assert.Equal(["Discover", "Updates", "Bundles"], state.SidebarPages(PackagePages));
 
         var reopened = new NavigationPlacement(state.SidebarOrder, state.MoreOrder, state.KnownExtensions);
-        Assert.Equal(["Drivers", "Discover", "Updates", "Bundles"], reopened.SidebarPages(AllPages));
+        Assert.Equal(["Drivers", "Discover", "Updates", "Bundles", "AgentSkills"], reopened.SidebarPages(AllPages));
     }
 
     [Fact]
