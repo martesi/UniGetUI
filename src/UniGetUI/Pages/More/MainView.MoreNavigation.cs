@@ -1,5 +1,6 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
 using UniGetUI.Controls;
 using UniGetUI.Core.SettingsEngine;
 using UniGetUI.Core.Tools;
@@ -8,6 +9,7 @@ using UniGetUI.Pages.DialogPages;
 using UniGetUI.Pages.More;
 using UniGetUI.Pages.SettingsPages;
 using Windows.ApplicationModel.DataTransfer;
+using Windows.System;
 
 namespace UniGetUI.Interface;
 
@@ -115,8 +117,40 @@ public sealed partial class MainView
         move.Click += (_, _) => MoveToMore(id);
         var menu = new MenuFlyout();
         menu.Items.Add(move);
+        AddSidebarReorder(item, menu, id, earlier: true);
+        AddSidebarReorder(item, menu, id, earlier: false);
         item.ContextFlyout = menu;
         ConfigureNavigationDrag(item, id, (source, after) => MoveToSidebar(source, id, after), vertical: true);
+    }
+
+    private void AddSidebarReorder(CustomNavViewItem item, MenuFlyout menu, string page, bool earlier)
+    {
+        void Reorder()
+        {
+            if (_navigationPlacement.MoveSidebarByOne(page, AvailableMovablePages(), earlier))
+                RefreshAfterSidebarMove(page);
+        }
+
+        var command = new MenuFlyoutItem
+        {
+            Text = CoreTools.Translate(earlier ? "Move earlier" : "Move later"),
+            KeyboardAcceleratorTextOverride = earlier ? "Alt+Up" : "Alt+Down",
+        };
+        command.Click += (_, _) => Reorder();
+        menu.Items.Add(command);
+
+        var accelerator = new KeyboardAccelerator
+        {
+            Key = earlier ? VirtualKey.Up : VirtualKey.Down,
+            Modifiers = VirtualKeyModifiers.Menu,
+            ScopeOwner = item,
+        };
+        accelerator.Invoked += (_, args) =>
+        {
+            Reorder();
+            args.Handled = true;
+        };
+        item.KeyboardAccelerators.Add(accelerator);
     }
 
     private Page GetExtensionPage(PageType page)
@@ -193,9 +227,12 @@ public sealed partial class MainView
 
     private void MoveToSidebar(string page, string? target = null, bool after = false)
     {
-        if (!_navigationPlacement.MoveToSidebar(page, AvailableMovablePages(), target, after))
-            return;
+        if (_navigationPlacement.MoveToSidebar(page, AvailableMovablePages(), target, after))
+            RefreshAfterSidebarMove(page);
+    }
 
+    private void RefreshAfterSidebarMove(string page)
+    {
         SaveNavigationPlacement();
         RefreshMoreNavigation();
         if (Enum.TryParse(page, out PageType type) && _movablePages.TryGetValue(type, out NavigationTile? entry))
@@ -226,6 +263,7 @@ public sealed partial class MainView
     {
         _morePage?.SetPages(
             [.. _navigationPlacement.MorePages(available).Select(id => _movablePages[Enum.Parse<PageType>(id)].Tile)],
+            [.. _navigationPlacement.SidebarPages(available).Select(id => _movablePages[Enum.Parse<PageType>(id)].Tile)],
             [.. _movablePages.Where(pair => pair.Value.CreatePage is not null && !_enabledExtensions.Contains(pair.Key))
                 .Select(pair => pair.Value.Tile.Title)]
         );

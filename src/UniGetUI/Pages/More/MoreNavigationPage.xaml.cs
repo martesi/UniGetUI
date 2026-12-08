@@ -14,6 +14,8 @@ public sealed partial class MoreNavigationPage : Page
     private const int MaximumColumns = 4;
     private readonly Dictionary<string, (Button Tile, InfoBadge? Badge, string Title)> _tiles = [];
     private readonly Action<string> _pin;
+    private IReadOnlyList<MoreTile> _morePages = [];
+    private IReadOnlyList<MoreTile> _sidebarPages = [];
     private readonly Action<string, string?, bool> _reorder;
     private readonly Action _browseExtensions;
     private readonly Action _checkUpdates;
@@ -39,6 +41,9 @@ public sealed partial class MoreNavigationPage : Page
         _configureDrag = configureDrag;
 
         PageTitle.Text = CoreTools.Translate("More");
+        SidebarPagesButton.Content = CoreTools.Translate("Pages in the sidebar");
+        ToolTipService.SetToolTip(SidebarPagesButton,
+            CoreTools.Translate("Checked pages appear in the sidebar. Unchecked pages appear here."));
         PagesTitle.Text = CoreTools.Translate("Pages");
         ToolsTitle.Text = CoreTools.Translate("Tools");
         VersionText.Text = CoreTools.Translate("UniGetUI Version {0}", CoreData.VersionName);
@@ -61,8 +66,35 @@ public sealed partial class MoreNavigationPage : Page
         };
     }
 
-    internal void SetPages(IReadOnlyList<MoreTile> pages, IReadOnlyList<string> availableExtensions)
+    private void SidebarPagesMenu_Opening(object sender, object args)
     {
+        SidebarPagesMenu.Items.Clear();
+        foreach (MoreTile page in _sidebarPages)
+            AddSidebarPageOption(page, pinned: true);
+        foreach (MoreTile page in _morePages)
+            AddSidebarPageOption(page, pinned: false);
+    }
+
+    private void AddSidebarPageOption(MoreTile page, bool pinned)
+    {
+        var item = new ToggleMenuFlyoutItem { Text = CoreTools.Translate(page.Title), IsChecked = pinned };
+        item.Click += (_, _) =>
+        {
+            if (pinned)
+                _reorder(page.Id, null, false);
+            else
+                _pin(page.Id);
+        };
+        SidebarPagesMenu.Items.Add(item);
+    }
+
+    internal void SetPages(
+        IReadOnlyList<MoreTile> pages, IReadOnlyList<MoreTile> sidebarPages,
+        IReadOnlyList<string> availableExtensions
+    )
+    {
+        _morePages = pages;
+        _sidebarPages = sidebarPages;
         _tiles.Clear();
         PageTiles.Children.Clear();
 

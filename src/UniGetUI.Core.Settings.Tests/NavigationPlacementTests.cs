@@ -45,6 +45,26 @@ public class NavigationPlacementTests
     }
 
     [Fact]
+    public void KeyboardReorderMovesOnlyVisibleSidebarPagesWithoutWrapping()
+    {
+        var state = new NavigationPlacement("Discover,Drivers,Updates,Installed,Bundles", "Installed", "Drivers");
+
+        Assert.False(state.MoveSidebarByOne("Discover", PackagePages, earlier: true));
+        Assert.False(state.MoveSidebarByOne("Bundles", PackagePages, earlier: false));
+        Assert.False(state.MoveSidebarByOne("Installed", PackagePages, earlier: true));
+        Assert.False(state.MoveSidebarByOne("Drivers", PackagePages, earlier: false));
+        Assert.False(state.MoveSidebarByOne("Settings", PackagePages, earlier: false));
+        Assert.True(state.MoveSidebarByOne("Discover", PackagePages, earlier: false));
+        Assert.Equal(["Updates", "Discover", "Bundles"], state.SidebarPages(PackagePages));
+        Assert.Equal(["Installed"], state.MorePages(AllPages));
+        Assert.True(state.MoveSidebarByOne("Discover", PackagePages, earlier: true));
+        Assert.Equal(["Discover", "Updates", "Bundles"], state.SidebarPages(PackagePages));
+
+        var reopened = new NavigationPlacement(state.SidebarOrder, state.MoreOrder, state.KnownExtensions);
+        Assert.Equal(["Drivers", "Discover", "Updates", "Bundles"], reopened.SidebarPages(AllPages));
+    }
+
+    [Fact]
     public void ResetRestoresKnownPagesToTheSidebar()
     {
         var state = new NavigationPlacement("Bundles,Updates", "Drivers,Installed", "Drivers");

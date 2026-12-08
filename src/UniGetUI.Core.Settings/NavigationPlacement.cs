@@ -56,6 +56,15 @@ public sealed class NavigationPlacement(string sidebarOrder, string moreOrder, s
         return moved || pinned || !before.SequenceEqual(_sidebar);
     }
 
+    public bool MoveSidebarByOne(string page, IReadOnlyCollection<string> availablePages, bool earlier)
+    {
+        string[] sidebar = SidebarPages(availablePages);
+        int current = Array.IndexOf(sidebar, page);
+        int next = current + (earlier ? -1 : 1);
+        return current >= 0 && next >= 0 && next < sidebar.Length
+            && MoveToSidebar(page, availablePages, sidebar[next], after: !earlier);
+    }
+
     public void Reset()
     {
         _sidebar.Clear();
