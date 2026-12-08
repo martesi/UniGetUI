@@ -161,6 +161,7 @@ namespace UniGetUI.Interface
                     BundlesBadge.Visibility = BundlesPage.HasUnsavedChanges
                         ? Visibility.Visible
                         : Visibility.Collapsed;
+                    RefreshMoreBadges();
                 });
             BundlesBadge.Visibility = BundlesPage.HasUnsavedChanges
                 ? Visibility.Visible
