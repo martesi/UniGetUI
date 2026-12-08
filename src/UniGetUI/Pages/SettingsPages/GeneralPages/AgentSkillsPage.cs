@@ -368,6 +368,16 @@ public sealed partial class AgentSkillsPage : Page, ISettingsPage
         _status.IsOpen = true;
     }
 
+    private void ShowActionResult(string message, InfoBarSeverity severity = InfoBarSeverity.Informational)
+    {
+        if (_statusPersistent && _status.Severity == InfoBarSeverity.Warning)
+        {
+            message += Environment.NewLine + _status.Message;
+            severity = InfoBarSeverity.Warning;
+        }
+        ShowStatus(message, severity, keep: true);
+    }
+
     private async Task LoadAsync(CancellationToken cancellationToken, bool refresh = false)
     {
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
@@ -745,8 +755,6 @@ public sealed partial class AgentSkillsPage : Page, ISettingsPage
             try
             {
                 await ReloadAfterMutationAsync(token, refresh: true);
-                if (_statusPersistent && _status.Severity == InfoBarSeverity.Warning)
-                    message += Environment.NewLine + _status.Message;
             }
             catch (Exception ex)
             {
@@ -759,8 +767,8 @@ public sealed partial class AgentSkillsPage : Page, ISettingsPage
             message += Environment.NewLine + string.Join(Environment.NewLine, result.Failures);
         if (!string.IsNullOrWhiteSpace(notice) && result.Completed > 0)
             message += Environment.NewLine + notice;
-        ShowStatus(message, result.Failures.Count > 0 || result.Cancelled || refreshFailed
-            ? InfoBarSeverity.Warning : InfoBarSeverity.Success, keep: true);
+        ShowActionResult(message, result.Failures.Count > 0 || result.Cancelled || refreshFailed
+            ? InfoBarSeverity.Warning : InfoBarSeverity.Success);
     }
 
     private Task ReloadAfterMutationAsync(CancellationToken token, bool refresh = false)
@@ -797,7 +805,7 @@ public sealed partial class AgentSkillsPage : Page, ISettingsPage
         string output = await host.AddMarketplaceAsync(marketplace, token);
         _inventories.Remove(host);
         await LoadAsync(token);
-        ShowStatus(output, keep: true);
+        ShowActionResult(output);
     });
 
     private void RenderSources()
@@ -844,7 +852,7 @@ public sealed partial class AgentSkillsPage : Page, ISettingsPage
                         _inventories.Remove(provider);
                         _browsed.Remove((provider, marketplace.Name));
                         await LoadAsync(token);
-                        ShowStatus(output, keep: true);
+                        ShowActionResult(output);
                     })));
                 if (marketplace.CanManage)
                     actions.Add(Button("Remove", () => Run(async token =>
@@ -856,7 +864,7 @@ public sealed partial class AgentSkillsPage : Page, ISettingsPage
                         _inventories.Remove(provider);
                         _browsed.Remove((provider, marketplace.Name));
                         await LoadAsync(token);
-                        ShowStatus(output, keep: true);
+                        ShowActionResult(output);
                     })));
                 Row(marketplace.Name, $"{provider.Name} · {marketplace.Source}", [.. actions]);
             }
@@ -927,7 +935,7 @@ public sealed partial class AgentSkillsPage : Page, ISettingsPage
         _inventories.Remove(host);
         string output = await host.PerformAsync(id, action, token);
         await LoadAsync(token);
-        ShowStatus($"{output}\n{host.RestartNotice}", InfoBarSeverity.Success, keep: true);
+        ShowActionResult($"{output}\n{host.RestartNotice}", InfoBarSeverity.Success);
     }
 
     private void Row(string title, string details, params Button[] actions)
