@@ -25,10 +25,21 @@ namespace UniGetUI.Services
 
     public partial class UserAvatar : UserControl
     {
+        private const int AvatarSize = 32;
+        private const int AvatarPadding = 4;
+        private const int AvatarSlotSize = AvatarSize + AvatarPadding * 2;
+
+        private readonly Border _avatarSlot = new()
+        {
+            Width = AvatarSlotSize,
+            Height = AvatarSlotSize,
+        };
+
         public UserAvatar()
         {
             VerticalContentAlignment = VerticalAlignment.Center;
             HorizontalContentAlignment = HorizontalAlignment.Center;
+            Content = _avatarSlot;
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(this, CoreTools.Translate("User profile"));
             ToolTipService.SetToolTip(this, CoreTools.Translate("User profile"));
             _ = RefreshStatus();
@@ -47,11 +58,11 @@ namespace UniGetUI.Services
             // await Task.Delay(1000);
             if (client.IsAuthenticated())
             {
-                Content = await GenerateLogoutControl();
+                _avatarSlot.Child = await GenerateLogoutControl();
             }
             else
             {
-                Content = GenerateLoginControl();
+                _avatarSlot.Child = GenerateLoginControl();
             }
         }
 
@@ -110,7 +121,7 @@ namespace UniGetUI.Services
 
         private void SetLoading()
         {
-            this.Content = new ProgressRing()
+            _avatarSlot.Child = new ProgressRing
             {
                 IsIndeterminate = true,
                 Width = 24,
@@ -122,7 +133,7 @@ namespace UniGetUI.Services
 
         private PointButton GenerateLoginControl()
         {
-            var personPicture = new PersonPicture { Width = 32, Height = 32 };
+            var personPicture = new PersonPicture { Width = AvatarSize, Height = AvatarSize };
 
             var translatedTextBlock = new TextBlock
             {
@@ -173,7 +184,7 @@ namespace UniGetUI.Services
             var btn = new PointButton
             {
                 Margin = new Thickness(0),
-                Padding = new Thickness(4),
+                Padding = new Thickness(AvatarPadding),
                 Background = new SolidColorBrush(Colors.Transparent),
                 BorderThickness = new Thickness(0),
                 CornerRadius = new CornerRadius(100),
@@ -210,8 +221,8 @@ namespace UniGetUI.Services
 
             var personPicture = new PersonPicture
             {
-                Width = 32,
-                Height = 32,
+                Width = AvatarSize,
+                Height = AvatarSize,
                 ProfilePicture = new BitmapImage(new Uri(user.AvatarUrl)),
             };
 
@@ -299,7 +310,7 @@ namespace UniGetUI.Services
             var btn = new PointButton
             {
                 Margin = new Thickness(0),
-                Padding = new Thickness(4),
+                Padding = new Thickness(AvatarPadding),
                 Background = new SolidColorBrush(Colors.Transparent),
                 BorderThickness = new Thickness(0),
                 CornerRadius = new CornerRadius(100),
