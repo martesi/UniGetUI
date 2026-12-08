@@ -109,19 +109,25 @@ internal sealed class Proc
         var cancel = Sys.Context?.Cancel ?? CancellationToken.None;
         cancel.ThrowIfCancellationRequested();
         using var p = Start(StartInfo(redirectStdin: true, redirectOut: true));
-        using var onCancel = cancel.Register(() => Kill(p));
         p.StandardInput.Close();
-        var outTask = ReadAllAsync(p.StandardOutput.BaseStream);
-        var errTask = ReadAllAsync(p.StandardError.BaseStream);
-        var ms = _timeout.HasValue ? (int)Math.Min(int.MaxValue, _timeout.Value.TotalMilliseconds) : -1;
-        if (!p.WaitForExit(ms))
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancel);
+        if (_timeout is { } timeout)
+            limit.CancelAfter(TimeSpan.FromMilliseconds(Math.Min(timeout.TotalMilliseconds, int.MaxValue)));
+        var outTask = ReadAllAsync(p.StandardOutput.BaseStream, limit.Token);
+        var errTask = ReadAllAsync(p.StandardError.BaseStream, limit.Token);
+        try
+        {
+            // A descendant can keep a pipe open after the command itself exits.
+            Task.WhenAll(p.WaitForExitAsync(limit.Token), outTask, errTask)
+                .WaitAsync(limit.Token).GetAwaiter().GetResult();
+            cancel.ThrowIfCancellationRequested();
+        }
+        catch (OperationCanceledException)
         {
             Kill(p);
             cancel.ThrowIfCancellationRequested();
             throw new ProcException(ProcErrorKind.Timeout, "timed out");
         }
-        p.WaitForExit();
-        cancel.ThrowIfCancellationRequested();
         var stdout = outTask.GetAwaiter().GetResult();
         var stderr = errTask.GetAwaiter().GetResult();
         if (_maxOutput.HasValue && stdout.Length + stderr.Length > _maxOutput.Value)
@@ -170,10 +176,10 @@ internal sealed class Proc
         try { p.Kill(entireProcessTree: true); } catch { /* already exited */ }
     }
 
-    private static async Task<byte[]> ReadAllAsync(Stream s)
+    private static async Task<byte[]> ReadAllAsync(Stream s, CancellationToken token = default)
     {
         using var ms = new MemoryStream();
-        await s.CopyToAsync(ms).ConfigureAwait(false);
+        await s.CopyToAsync(ms, token).ConfigureAwait(false);
         return ms.ToArray();
     }
 }

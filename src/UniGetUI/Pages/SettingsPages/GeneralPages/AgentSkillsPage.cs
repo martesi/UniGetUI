@@ -368,7 +368,23 @@ public sealed partial class AgentSkillsPage : Page, ISettingsPage
         _status.IsOpen = true;
     }
 
-    private async Task LoadAsync(CancellationToken token, bool refresh = false)
+    private async Task LoadAsync(CancellationToken cancellationToken, bool refresh = false)
+    {
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        deadline.CancelAfter(TimeSpan.FromMinutes(1));
+        try
+        {
+            await LoadLibraryAsync(deadline.Token, refresh);
+        }
+        catch (OperationCanceledException) when (deadline.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
+        {
+            UpdateSourcesFilter();
+            ShowStatus(CoreTools.Translate("Loading timed out. Select Refresh to try again."),
+                InfoBarSeverity.Warning, keep: true);
+        }
+    }
+
+    private async Task LoadLibraryAsync(CancellationToken token, bool refresh)
     {
         _needsRefresh = true;
         _usingPublicCatalog = false;
@@ -409,10 +425,11 @@ public sealed partial class AgentSkillsPage : Page, ISettingsPage
                 {
                     if (Tool.IsAll && ProviderAgentId(host) is { } agentId
                         && host is not CursorPluginService
-                        && await Task.Run(() => AgentHostLocator.Find(AgentExecutableName(agentId)), token) is null)
+                        && await Task.Run(() => AgentHostLocator.Find(AgentExecutableName(agentId)), token)
+                            .WaitAsync(token) is null)
                         continue;
                     if (refresh || !_inventories.ContainsKey(host))
-                        _inventories[host] = await host.GetInstalledCatalogAsync(token);
+                        _inventories[host] = await Task.Run(() => host.GetInstalledCatalogAsync(token), token);
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException)
                 {
@@ -442,7 +459,7 @@ public sealed partial class AgentSkillsPage : Page, ISettingsPage
     {
         var installedTargets = _skillItems.SelectMany(skill => skill.Agents ?? []).ToHashSet(StringComparer.OrdinalIgnoreCase);
         installedTargets.UnionWith(AgentSkillsService.TargetAgents);
-        var agents = await Task.Run(_skills.GetSupportedAgents, token);
+        var agents = await Task.Run(_skills.GetSupportedAgents, token).WaitAsync(token);
         var listed = ToolOptions.Select(item => ((AgentLibraryTool)item.Tag).AgentId)
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
         foreach (var agent in agents.Where(agent => agent.IsDetected || installedTargets.Contains(agent.Id)))
