@@ -31,7 +31,6 @@ public sealed class ChocolateyManagerTests : IDisposable
         Guid.NewGuid().ToString("N")
     );
 
-
     public ChocolateyManagerTests()
     {
         Directory.CreateDirectory(_testRoot);
@@ -41,12 +40,10 @@ public sealed class ChocolateyManagerTests : IDisposable
         Settings.Set(Settings.K.EnableProxy, false);
         Settings.Set(Settings.K.EnableProxyAuth, false);
         Settings.SetValue(Settings.K.ProxyURL, "");
-
     }
 
     public void Dispose()
     {
-
         Settings.ResetSettings();
         CoreData.TEST_DataDirectoryOverride = null;
         if (Directory.Exists(_testRoot))
@@ -55,6 +52,49 @@ public sealed class ChocolateyManagerTests : IDisposable
         }
     }
 
+    [Theory]
+    [InlineData(@"C:\ProgramData\chocolatey\bin\choco.exe", null, @"C:\ProgramData\chocolatey")]
+    [InlineData(@"C:\Tools\choco.exe", @"D:\choco\", @"D:\choco")]
+    [InlineData(@"\\server\share\choco.exe", null, null)]
+    [InlineData(@"C:\Tools\choco.exe", @"relative\root", null)]
+    public void ElevationOnlyProbesAnAbsoluteLocalChocolateyRoot(string executable, string? configuredRoot, string? expected)
+    {
+        Assert.Equal(expected, Chocolatey.RootFolder(executable, configuredRoot));
+    }
+
+    [Theory]
+    [InlineData(false, true)]
+    [InlineData(true, null)]
+    public void ProtectedInstallRequiresElevationOnlyWhenChocolateyCannotWrite(bool canWrite, bool? expected)
+    {
+        string root = Path.Join(_testRoot, "chocolatey");
+        Directory.CreateDirectory(Path.Join(root, "lib"));
+        var originalRoot = ChocolateyPkgOperationHelper.FindChocolateyRoot;
+        var originalCanWrite = ChocolateyPkgOperationHelper.CanWriteTo;
+        var originalProcess = ChocolateyPkgOperationHelper.ProcessIsElevated;
+        try
+        {
+            ChocolateyPkgOperationHelper.FindChocolateyRoot = _ => root;
+            ChocolateyPkgOperationHelper.CanWriteTo = folder =>
+            {
+                Assert.Equal(Path.Join(root, "lib"), folder);
+                return canWrite;
+            };
+            ChocolateyPkgOperationHelper.ProcessIsElevated = () => false;
+            var manager = new Chocolatey();
+            var package = new PackageBuilder().WithManager(manager).Build();
+
+            manager.OperationHelper.ApplyElevationRequirements(package, new InstallOptions(), OperationType.Update);
+
+            Assert.Equal(expected, package.OverridenOptions.RunAsAdministrator);
+        }
+        finally
+        {
+            ChocolateyPkgOperationHelper.FindChocolateyRoot = originalRoot;
+            ChocolateyPkgOperationHelper.CanWriteTo = originalCanWrite;
+            ChocolateyPkgOperationHelper.ProcessIsElevated = originalProcess;
+        }
+    }
 
     [Fact]
     public void GetProxyArgumentReturnsConfiguredProxyWhenAuthenticationIsDisabled()
