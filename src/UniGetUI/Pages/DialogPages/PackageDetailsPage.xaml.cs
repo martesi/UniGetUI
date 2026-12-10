@@ -358,7 +358,7 @@ namespace UniGetUI.Interface.Dialogs
             LoadingIndicator.Visibility = Visibility.Collapsed;
 
             // Basic details section
-            SetTextToItem(DescriptionContent, details.Description);
+            SetTextToItem(DescriptionContent, HardWrapUnwrapper.Unwrap(details.Description));
             SetTextToItem(HomepageUrl_Content, details.HomepageUrl);
             SetTextToItem(Author_Content, details.Author);
             SetTextToItem(Publisher_Content, details.Publisher);
@@ -417,7 +417,7 @@ namespace UniGetUI.Interface.Dialogs
             SetTextToItem(InstallerUrl_Content, details.InstallerUrl);
             SetTextToItem(InstallerType_Content, details.InstallerType);
             SetTextToItem(UpdateDate_Content, details.UpdateDate);
-            SetTextToItem(ReleaseNotes_Content, details.ReleaseNotes);
+            SetTextToItem(ReleaseNotes_Content, HardWrapUnwrapper.Unwrap(details.ReleaseNotes));
             SetTextToItem(ReleaseNotesUrl_Content, details.ReleaseNotesUrl);
 
             if (!details.Package.Manager.Capabilities.CanListDependencies)
