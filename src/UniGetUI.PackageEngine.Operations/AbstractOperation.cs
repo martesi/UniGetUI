@@ -472,8 +472,9 @@ public abstract partial class AbstractOperation : IDisposable
     {
         OperationVeredict result;
 
-        var preOps = new List<InnerOperation>(PreOperations);
-        preOps.AddRange(GetAttemptPreOperations());
+        var preOps = PreOperations.Concat(GetAttemptPreOperations())
+            .Where(ShouldRunPreOperation)
+            .ToList();
         int i = 0,
             count = preOps.Count;
         if (count > 0)
@@ -847,6 +848,7 @@ public abstract partial class AbstractOperation : IDisposable
 
     protected abstract void ApplyRetryAction(string retryMode);
     protected virtual IReadOnlyList<InnerOperation> GetAttemptPreOperations() => [];
+    protected virtual bool ShouldRunPreOperation(InnerOperation operation) => true;
     protected abstract Task<OperationVeredict> PerformOperation();
     public abstract Task<Uri> GetOperationIcon();
 

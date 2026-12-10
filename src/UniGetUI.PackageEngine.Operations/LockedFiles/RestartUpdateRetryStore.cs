@@ -19,7 +19,6 @@ public sealed record RestartUpdateRetry(
     string SourceKey,
     string Version,
     string BootId,
-    long UptimeMilliseconds,
     JsonObject Options,
     bool KeepUpdatesPaused
 )
@@ -49,12 +48,14 @@ public static class RestartUpdateRetryStore
     private static readonly Lazy<string> CurrentBootId = new(ReadBootId);
     private static string FilePath => Path.Join(CoreData.UniGetUIUserConfigurationDirectory, "RetryUpdatesAfterRestart.json");
 
+    public static bool CanDetectRestart => OperatingSystem.IsWindows() && CurrentBootId.Value.Length > 0;
+
     public static bool IsQueued(IPackage package) =>
         Access(() => Load().Any(entry => entry.SamePackage(package)), false);
 
     public static bool Queue(UpdatePackageOperation operation)
     {
-        if (!operation.CanRetryAfterRestart || !OperatingSystem.IsWindows())
+        if (!operation.CanRetryAfterRestart || !CanDetectRestart)
             return false;
 
         var package = operation.Package;
@@ -72,7 +73,6 @@ public static class RestartUpdateRetryStore
             RestartUpdateRetry.GetSourceKey(package),
             package.NewVersionString,
             CurrentBootId.Value,
-            Environment.TickCount64,
             options.AsJsonNode(),
             operation.KeepUpdatesPaused
         );
@@ -93,22 +93,24 @@ public static class RestartUpdateRetryStore
 
     public static IReadOnlyList<RestartUpdateRetry> GetDue()
     {
-        if (!OperatingSystem.IsWindows())
-            return [];
+        return Access<IReadOnlyList<RestartUpdateRetry>>(() =>
+        {
+            var entries = Load();
+            if (entries.Count > 0 && !CanDetectRestart)
+            {
+                Logger.Warn("Windows boot identity is unavailable. Queued updates were kept; retry them manually after restarting Windows.");
+                return [];
+            }
 
-        return Access<IReadOnlyList<RestartUpdateRetry>>(() => Load()
-            .Where(entry => HasRestarted(entry.BootId, entry.UptimeMilliseconds, CurrentBootId.Value, Environment.TickCount64))
-            .ToArray(), []);
+            return entries.Where(entry => HasRestarted(entry.BootId, CurrentBootId.Value)).ToArray();
+        }, []);
     }
 
     public static bool Claim(RestartUpdateRetry entry) => Remove(current => current.Id == entry.Id);
 
-    internal static bool HasRestarted(string previousId, long previousUptime, string currentId, long currentUptime)
-    {
-        if (previousId.Length > 0 && currentId.Length > 0)
-            return !string.Equals(previousId, currentId, StringComparison.Ordinal);
-        return previousUptime > 0 && currentUptime >= 0 && currentUptime < previousUptime;
-    }
+    internal static bool HasRestarted(string previousId, string currentId) =>
+        previousId.Length > 0 && currentId.Length > 0
+        && !string.Equals(previousId, currentId, StringComparison.Ordinal);
 
     private static bool Remove(Predicate<RestartUpdateRetry> predicate) => Access(() =>
     {

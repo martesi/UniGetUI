@@ -33,6 +33,7 @@ namespace UniGetUI.PackageEngine.Operations
         private bool _reinstallsThisAttempt;
         private readonly string _genericFailureMessage;
         private IReadOnlyList<LockingProcess> _lockingProcessesToClose = [];
+        private bool _gracefulLockRetry;
         public IReadOnlyList<LockingProcess> LockingProcesses { get; private set; } = [];
         public bool CanRetryAfterRestart => Role is OperationType.Update
             && Status is OperationStatus.Failed
@@ -121,6 +122,7 @@ namespace UniGetUI.PackageEngine.Operations
         protected override void ApplyRetryAction(string retryMode)
         {
             _lockingProcessesToClose = [];
+            _gracefulLockRetry = retryMode is RetryMode.Retry_CloseLockingApps;
             switch (retryMode)
             {
                 case RetryMode.Retry_AsAdmin:
@@ -581,6 +583,10 @@ namespace UniGetUI.PackageEngine.Operations
             );
             return true;
         }
+
+        // The close confirmation covers only the named lock owners, not configured kill actions.
+        protected override bool ShouldRunPreOperation(InnerOperation operation) =>
+            !_gracefulLockRetry || operation.Operation is not KillProcessOperation;
 
         protected override IReadOnlyList<InnerOperation> GetAttemptPreOperations()
         {

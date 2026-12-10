@@ -28,7 +28,7 @@ public partial class OperationControl
                     "• " + CoreTools.Translate("{0} (PID {1})", process.DisplayName, process.ProcessId)));
                 if (await ConfirmRetryAsync(
                     CoreTools.Translate("Close programs and retry"),
-                    CoreTools.Translate("These programs will be closed. Save your work before continuing.")
+                    CoreTools.Translate("UniGetUI will ask these programs to close. Save your work before continuing.")
                         + "\n\n" + names,
                     CoreTools.Translate("Close programs and retry")
                 ) && operation.Status is OperationStatus.Failed
@@ -57,6 +57,16 @@ public partial class OperationControl
             {
                 RestartUpdateRetryStore.Cancel(operation.Package);
                 MenuStateOnLoaded = null;
+                return;
+            }
+
+            if (!RestartUpdateRetryStore.CanDetectRestart)
+            {
+                var unavailable = DialogHelper.DialogFactory.Create();
+                unavailable.Title = CoreTools.Translate("Retry after restart is unavailable");
+                unavailable.Content = CoreTools.Translate("Restart Windows and retry this update manually.");
+                unavailable.CloseButtonText = CoreTools.Translate("Close");
+                await DialogHelper.ShowDialogAsync(unavailable);
                 return;
             }
 

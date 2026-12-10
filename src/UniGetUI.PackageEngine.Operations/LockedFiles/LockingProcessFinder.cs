@@ -95,13 +95,15 @@ public static class LockingProcessFinder
         CancellationToken cancellationToken = default
     )
     {
-        var closable = processes
-            .Where(process => process.CanBeClosed && process.ProcessId != Environment.ProcessId)
-            .ToArray();
-
-        var windowed = closable.Where(process => process.Kind is LockingProcessKind.Window).ToArray();
-        if (OperatingSystem.IsWindows() && windowed.Length > 0)
+        cancellationToken.ThrowIfCancellationRequested();
+        if (OperatingSystem.IsWindows())
         {
+            var windowed = processes.Where(process =>
+                process.CanBeClosed
+                && process.ProcessId != Environment.ProcessId
+                && HasSameRunningIdentity(process) is true
+            ).ToArray();
+
             cancellationToken.ThrowIfCancellationRequested();
             try
             {
@@ -114,53 +116,15 @@ public static class LockingProcessFinder
             }
         }
 
-        foreach (var process in closable.Where(process => process.Kind is not LockingProcessKind.Window))
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            End(process);
-        }
-
-        return processes.Where(IsStillRunning).ToArray();
+        return processes.Where(process => HasSameRunningIdentity(process) is not false).ToArray();
     }
 
-    private static void End(LockingProcess locking)
+    private static bool? HasSameRunningIdentity(LockingProcess locking)
     {
         try
         {
             using var process = Process.GetProcessById(locking.ProcessId);
-            if (process.HasExited || process.StartTime.ToFileTime() != locking.StartTime)
-                return;
-            process.Kill();
-            process.WaitForExit(5000);
-        }
-        catch (ArgumentException)
-        {
-        }
-        catch (InvalidOperationException)
-        {
-        }
-        catch (Exception ex)
-        {
-            Logger.Warn($"Could not end {locking.DisplayName} (pid={locking.ProcessId})");
-            Logger.Warn(ex);
-        }
-    }
-
-    internal static bool IsStillRunning(LockingProcess locking)
-    {
-        try
-        {
-            using var process = Process.GetProcessById(locking.ProcessId);
-            if (process.HasExited)
-                return false;
-            try
-            {
-                return process.StartTime.ToFileTime() == locking.StartTime;
-            }
-            catch
-            {
-                return true;
-            }
+            return !process.HasExited && process.StartTime.ToFileTime() == locking.StartTime;
         }
         catch (ArgumentException)
         {
@@ -168,7 +132,8 @@ public static class LockingProcessFinder
         }
         catch
         {
-            return true;
+            // Treat unknown identity as still running, but never ask it to close.
+            return null;
         }
     }
 
