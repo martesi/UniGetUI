@@ -700,7 +700,7 @@ namespace UniGetUI.Interface.SoftwarePages
             }
 
             foreach (var pkg in DeserializedData.incompatible_packages)
-                packages.Add(DeserializeIncompatiblePackage(pkg, NullSource.Instance));
+                packages.Add(DeserializeIncompatiblePackage(pkg));
 
             await PackageBundlesLoader.Instance.AddPackagesAsync(packages);
 
@@ -738,21 +738,18 @@ namespace UniGetUI.Interface.SoftwarePages
 
             if (manager is null || source is null)
             {
-                return DeserializeIncompatiblePackage(
-                    raw_package.GetInvalidEquivalent(),
-                    NullSource.Instance
-                );
+                return DeserializeIncompatiblePackage(raw_package.GetInvalidEquivalent());
             }
 
             return new ImportedPackage(raw_package, manager, source);
         }
 
-        public static IPackage DeserializeIncompatiblePackage(
-            SerializableIncompatiblePackage raw_package,
-            IManagerSource source
-        )
+        private static IPackage DeserializeIncompatiblePackage(SerializableIncompatiblePackage raw)
         {
-            return new InvalidImportedPackage(raw_package, source);
+            return new InvalidImportedPackage(
+                raw,
+                InvalidImportedPackage.ResolveSource(raw, PEInterface.Managers)
+            );
         }
 
         public async Task CreateBatchScript()
@@ -772,54 +769,10 @@ namespace UniGetUI.Interface.SoftwarePages
                         CoreTools.Translate("Saving packages, please wait...")
                     );
 
-                    var packages = new List<string>();
-                    var commands = new List<string>();
-
-                    var forceKill = Settings.Get(Settings.K.KillProcessesThatRefuseToDie);
-                    foreach (var _p in Loader.Packages)
-                    {
-                        if (_p is ImportedPackage package)
-                        {
-                            IReadOnlyList<string> param;
-                            try
-                            {
-                                param = package.Manager.OperationHelper.GetStandaloneParameters(
-                                    package, package.installation_options, OperationType.Install);
-                            }
-                            catch (InvalidOperationException ex)
-                            {
-                                Logger.Warn($"Skipping {package.Id} in the exported script: {ex.Message}");
-                                continue;
-                            }
-
-                            packages.Add(package.Name + " from " + package.Manager.DisplayName);
-
-                            foreach (
-                                var process in package.installation_options.KillBeforeOperation
-                            )
-                            { // Kill required processes, if any. Forcekill if the user has enable said option
-                                if (!CoreTools.IsSafeProcessImageName(process))
-                                    continue;
-                                commands.Add($"taskkill /im \"{process}\"" + (forceKill ? " /f" : ""));
-                            }
-
-                            if (package.installation_options.PreInstallCommand != "")
-                            { // Add pre-operation
-                                commands.Add(package.installation_options.PreInstallCommand);
-                            }
-
-                            // Add install command
-                            var exeName = package.Manager.Properties.ExecutableFriendlyName;
-                            commands.Add($"{exeName} {string.Join(' ', param)}");
-
-                            if (package.installation_options.PostInstallCommand != "")
-                            { // Add post-operation
-                                commands.Add(package.installation_options.PostInstallCommand);
-                            }
-                        }
-                    }
-
-                    await File.WriteAllTextAsync(file, GenerateCommandString(packages, commands));
+                    var plan = BundleInstallScript.Plan(
+                        Loader.Packages, Settings.Get(Settings.K.KillProcessesThatRefuseToDie)
+                    );
+                    await File.WriteAllTextAsync(file, GenerateCommandString(plan));
 
                     DialogHelper.HideLoadingDialog(loadingId);
                     DialogHelper.ShowDismissableBalloon(
@@ -848,11 +801,10 @@ namespace UniGetUI.Interface.SoftwarePages
             }
         }
 
-        private static string GenerateCommandString(
-            IReadOnlyList<string> names,
-            IReadOnlyList<string> commands
-        )
+        private static string GenerateCommandString(BundleInstallScriptPlan plan)
         {
+            string unsupportedHead = BundleInstallScript.ManualInstallBlock(plan, afterRunning: false);
+            string unsupportedTail = BundleInstallScript.ManualInstallBlock(plan, afterRunning: true);
             return $$"""
                 Clear-Host
                 Write-Host ""
@@ -879,8 +831,9 @@ namespace UniGetUI.Interface.SoftwarePages
                 if ($args[0] -ne "/DisablePausePrompts") { pause }
                 Write-Host ""
                 Write-Host "This script will attempt to install the following packages:"
-                {{string.Join('\n', names.Select(x => $"Write-Host \"  - {x}\""))}}
+                {{string.Join('\n', plan.Names.Select(x => $"Write-Host {CoreTools.EscapePowerShellSingleQuoted($"  - {x}")}"))}}
                 Write-Host ""
+                {{unsupportedHead}}
                 if ($args[0] -ne "/DisablePausePrompts") { pause }
                 Clear-Host
 
@@ -892,11 +845,12 @@ namespace UniGetUI.Interface.SoftwarePages
                 $commands= @(
                     {{string.Join(
                     ",\n    ",
-                    commands.Select(x => $"'{x.Replace("'", "''")}'")
+                    plan.Commands.Select(x => $"'{CoreTools.EscapePowerShellSingleQuotedContent(x)}'")
                 )}}
                 )
 
                 foreach ($command in $commands) {
+                    {{BundleInstallScript.RefreshPathCommand}}
                     Write-Host "Running: $command" -ForegroundColor Yellow
                     cmd.exe /C $command
                     if ($LASTEXITCODE -eq 0) {
@@ -924,6 +878,7 @@ namespace UniGetUI.Interface.SoftwarePages
                 Write-Host "$results$([char]0x1b)[37m"
                 Write-Host "========================================================"
 
+                {{unsupportedTail}}
                 if ($failure_count -gt 0) {
                     Write-Host "Some commands failed. Please check the log above." -ForegroundColor Yellow
                 }
