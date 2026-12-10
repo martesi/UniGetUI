@@ -16,6 +16,7 @@ using UniGetUI.PackageEngine.ManagerClasses.Classes;
 using UniGetUI.PackageEngine.ManagerClasses.Manager;
 using UniGetUI.PackageEngine.Managers.MicrosoftStoreManager.Internal;
 using UniGetUI.PackageEngine.PackageClasses;
+using UniGetUI.PackageEngine.Serializable;
 
 namespace UniGetUI.PackageEngine.Managers.MicrosoftStoreManager;
 
@@ -1100,6 +1101,9 @@ internal sealed class StoreUpdatePackage(
     IPackageManager manager
 ) : Package(name, id, installedVersion, newVersion, source, manager)
 {
+    public override bool IsUpdateMinor(int level = InstallOptions.DefaultSkipMinorLevel) =>
+        NewVersionString != MicrosoftStore.UnknownNewVersion && base.IsUpdateMinor(level);
+
     public override Task AddToIgnoredUpdatesAsync(string version = "*") =>
         base.AddToIgnoredUpdatesAsync(
             version == MicrosoftStore.UnknownNewVersion
