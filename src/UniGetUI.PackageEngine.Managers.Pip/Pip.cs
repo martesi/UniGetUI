@@ -267,13 +267,21 @@ namespace UniGetUI.PackageEngine.Managers.PipManager
             client.DefaultRequestHeaders.Add("Accept", "application/vnd.pypi.simple.v1+json");
 
             using var request = new HttpRequestMessage(HttpMethod.Get, "https://pypi.org/simple/");
-            using HttpResponseMessage response = client.Send(request);
+            using HttpResponseMessage response = client.Send(request, HttpCompletionOption.ResponseHeadersRead);
             if (!response.IsSuccessStatusCode)
                 throw new HttpRequestException($"PyPI simple index returned {(int)response.StatusCode} {response.ReasonPhrase}");
 
-            // Parsed straight from the response bytes: as a string plus a JSON document tree the
-            // ~38 MB index transiently cost several hundred MB.
-            byte[] json = response.Content.ReadAsByteArrayAsync().GetAwaiter().GetResult();
+            // The small response-header deadline must not also limit the full index body.
+            using CancellationTokenSource downloadTimeout = new(TimeSpan.FromMinutes(30));
+            byte[] json;
+            try
+            {
+                json = response.Content.ReadAsByteArrayAsync(downloadTimeout.Token).GetAwaiter().GetResult();
+            }
+            catch (OperationCanceledException) when (downloadTimeout.IsCancellationRequested)
+            {
+                throw new TimeoutException("Downloading the PyPI simple index timed out.");
+            }
             string[] names = ParseSimpleIndexProjectNames(json);
 
             logger.Log($"Downloaded {names.Length} package names from PyPI");
