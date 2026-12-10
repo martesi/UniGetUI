@@ -59,7 +59,6 @@
           <DropDownButton
             x:Name="WorktreeSort"
             AutomationProperties.AutomationId="GitRepositoriesWorktreeSort"
-            AutomationProperties.AutomationId="GitRepositoriesWorktreeSort"
             Width="160"
           />
         </StackPanel>
