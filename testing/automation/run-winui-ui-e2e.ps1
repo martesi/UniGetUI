@@ -71,13 +71,13 @@ function Find-NavigationItem {
             $state = $candidate.Current
             Write-Host "Navigation control: '$($state.Name)' id='$($state.AutomationId)' class='$($state.ClassName)' offscreen=$($state.IsOffscreen)"
         }
-        $matches = @($candidates | Where-Object {
+        $navigationMatches = @($candidates | Where-Object {
             $_.Current.Name -eq $Name -and
             $_.Current.ClassName -match 'NavigationViewItem' -and
             -not $_.Current.IsOffscreen
         })
-        if ($matches.Count -eq 1) {
-            return $matches[0]
+        if ($navigationMatches.Count -eq 1) {
+            return $navigationMatches[0]
         }
         throw
     }
@@ -489,8 +489,7 @@ try {
     if ($bundleToggle.Current.ToggleState -ne [System.Windows.Automation.ToggleState]::On) {
         throw 'Package Bundles was not checked in the sidebar menu.'
     }
-    $bundleOption.SetFocus()
-    [System.Windows.Forms.SendKeys]::SendWait('{ENTER}')
+    $bundleToggle.Toggle()
     [void](Find-ElementByAutomationId $window 'MoreTileBundles')
 
     (Find-NavigationItem $window).SetFocus()
@@ -527,8 +526,7 @@ try {
         throw 'Package Bundles was not checked after moving to the sidebar.'
     }
     [System.Windows.Forms.SendKeys]::SendWait('{ESC}')
-    (Find-NavigationItem $window 'Package Bundles' 'BundlesNavigationButton').SetFocus()
-    [System.Windows.Forms.SendKeys]::SendWait('{ENTER}')
+    Invoke-Element (Find-NavigationItem $window 'Package Bundles' 'BundlesNavigationButton')
     $bundlePageControl = [System.Windows.Automation.PropertyCondition]::new(
         [System.Windows.Automation.AutomationElement]::NameProperty, 'Install selection'
     )
