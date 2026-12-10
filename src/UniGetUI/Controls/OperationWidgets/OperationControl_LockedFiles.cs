@@ -40,10 +40,10 @@ public partial class OperationControl
             menu.Add(closeAndRetry);
         }
 
-        if (!operation.CanRetryAfterRestart)
+        bool queued = RestartUpdateRetryStore.IsQueued(operation.Package);
+        if (!queued && !operation.CanRetryAfterRestart)
             return;
 
-        bool queued = RestartUpdateRetryStore.IsQueued(operation.Package);
         var afterRestart = new BetterMenuItem
         {
             Text = queued

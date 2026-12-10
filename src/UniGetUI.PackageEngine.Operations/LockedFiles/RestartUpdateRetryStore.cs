@@ -6,6 +6,7 @@ using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using UniGetUI.Core.Data;
 using UniGetUI.Core.Logging;
+using UniGetUI.Core.Tools;
 using UniGetUI.PackageEngine.Interfaces;
 using UniGetUI.PackageEngine.Serializable;
 
@@ -24,9 +25,15 @@ public sealed record RestartUpdateRetry(
 )
 {
     public bool Matches(IPackage package) =>
-        SamePackage(package)
+        IsExactTargetVersion(Version)
+        && SamePackage(package)
         && string.Equals(SourceKey, GetSourceKey(package), StringComparison.Ordinal)
         && string.Equals(Version, package.NewVersionString, StringComparison.Ordinal);
+
+    // Reuse the shared package-version syntax; a deferred retry also needs a numeric
+    // version component so moving aliases such as Latest and Unknown cannot identify it.
+    internal static bool IsExactTargetVersion(string? version) =>
+        version is not null && CoreTools.IsValidPackageVersion(version) && version.Any(char.IsAsciiDigit);
 
     internal static string GetSourceKey(IPackage package) =>
         Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(package.Source.Url.OriginalString)));
@@ -59,9 +66,6 @@ public static class RestartUpdateRetryStore
             return false;
 
         var package = operation.Package;
-        if (string.IsNullOrWhiteSpace(package.NewVersionString))
-            return false;
-
         InstallOptions options = operation.Options.Copy();
         // The confirmed retry never carries a process-close request over a reboot.
         options.KillBeforeOperation = [];
@@ -102,7 +106,10 @@ public static class RestartUpdateRetryStore
                 return [];
             }
 
-            return entries.Where(entry => HasRestarted(entry.BootId, CurrentBootId.Value)).ToArray();
+            return entries.Where(entry =>
+                RestartUpdateRetry.IsExactTargetVersion(entry.Version)
+                && HasRestarted(entry.BootId, CurrentBootId.Value)
+            ).ToArray();
         }, []);
     }
 

@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using UniGetUI.PackageEngine.Enums;
 using UniGetUI.PackageEngine.Interfaces;
 using UniGetUI.PackageEngine.Operations;
@@ -86,10 +87,47 @@ public class RestartUpdateRetryStoreTests
         }
     }
 
+    [Fact]
+    public async Task DeferredUpdatesRejectRepeatedUnknownOffersAndMatchOnlyAnExactVersion()
+    {
+        var manager = new TestPackageManager();
+        IPackage Offer(string installed, string target) => new PackageBuilder()
+            .WithManager(manager)
+            .WithId("Fixture.App")
+            .WithVersion(installed)
+            .WithNewVersion(target)
+            .Build();
+
+        var unknown = Offer("1.0", "Latest");
+        var laterUnknown = Offer("1.1", "Latest");
+        var concrete = Offer("1.0", "2.0");
+        var entry = new RestartUpdateRetry(
+            Guid.NewGuid(), manager.Id, unknown.Id, unknown.Source.Name,
+            RestartUpdateRetry.GetSourceKey(unknown), unknown.NewVersionString, "4", new JsonObject(), false
+        );
+
+        Assert.False(entry.Matches(unknown));
+        Assert.False(entry.Matches(laterUnknown));
+        Assert.True((entry with { Version = "2.0" }).Matches(concrete));
+        Assert.False((entry with { Version = "2.0" }).Matches(Offer("1.0", "2.1")));
+
+        using var unknownOperation = new InspectableUpdateOperation(unknown);
+        using var concreteOperation = new InspectableUpdateOperation(concrete);
+        foreach (var operation in new[] { unknownOperation, concreteOperation })
+        {
+            Assert.Equal(OperationVeredict.Failure, await operation.Evaluate(1, "[WinError 32] in use"));
+            operation.Status = OperationStatus.Failed;
+        }
+
+        Assert.False(unknownOperation.CanRetryAfterRestart);
+        Assert.True(concreteOperation.CanRetryAfterRestart);
+    }
+
     private sealed class InspectableUpdateOperation(IPackage package)
         : UpdatePackageOperation(package, new InstallOptions())
     {
-        public Task<OperationVeredict> Evaluate(int code) => GetProcessVeredict(code, []);
+        public Task<OperationVeredict> Evaluate(int code, params string[] output) =>
+            GetProcessVeredict(code, [.. output]);
         public bool Includes(AbstractOperation operation) =>
             ShouldRunPreOperation(new InnerOperation(operation, mustSucceed: true));
 

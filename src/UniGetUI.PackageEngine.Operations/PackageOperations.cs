@@ -37,6 +37,7 @@ namespace UniGetUI.PackageEngine.Operations
         public IReadOnlyList<LockingProcess> LockingProcesses { get; private set; } = [];
         public bool CanRetryAfterRestart => Role is OperationType.Update
             && Status is OperationStatus.Failed
+            && RestartUpdateRetry.IsExactTargetVersion(Package.NewVersionString)
             && (LockingProcesses.Count > 0 || FailedBecauseFileIsInUse);
         private bool FailedBecauseFileIsInUse { get; set; }
         private OperationType CommandRole => _reinstallsThisAttempt ? OperationType.Install : Role;
