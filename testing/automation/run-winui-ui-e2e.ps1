@@ -49,11 +49,15 @@ function Find-ElementByAutomationId {
     throw "UI element '$AutomationId' was not found."
 }
 
-function Find-MoreNavigationItem {
-    param([System.Windows.Automation.AutomationElement] $Root)
+function Find-NavigationItem {
+    param(
+        [System.Windows.Automation.AutomationElement] $Root,
+        [string] $Name = 'More',
+        [string] $AutomationId = 'MoreNavigationButton'
+    )
 
     try {
-        return Find-ElementByAutomationId $Root 'MoreNavigationButton' -TimeoutSeconds 5
+        return Find-ElementByAutomationId $Root $AutomationId -TimeoutSeconds 5
     }
     catch {
         $elements = $Root.FindAll(
@@ -61,19 +65,19 @@ function Find-MoreNavigationItem {
             [System.Windows.Automation.Condition]::TrueCondition
         )
         $candidates = @($elements | Where-Object {
-            $_.Current.Name -eq 'More' -or $_.Current.AutomationId -like '*NavigationButton'
+            $_.Current.Name -eq $Name -or $_.Current.AutomationId -like '*NavigationButton'
         })
         foreach ($candidate in $candidates) {
             $state = $candidate.Current
             Write-Host "Navigation control: '$($state.Name)' id='$($state.AutomationId)' class='$($state.ClassName)' offscreen=$($state.IsOffscreen)"
         }
-        $more = @($candidates | Where-Object {
-            $_.Current.Name -eq 'More' -and
+        $matches = @($candidates | Where-Object {
+            $_.Current.Name -eq $Name -and
             $_.Current.ClassName -match 'NavigationViewItem' -and
             -not $_.Current.IsOffscreen
         })
-        if ($more.Count -eq 1) {
-            return $more[0]
+        if ($matches.Count -eq 1) {
+            return $matches[0]
         }
         throw
     }
@@ -464,18 +468,18 @@ try {
     if ($windowPattern.Current.CanMaximize) {
         $windowPattern.SetWindowVisualState([System.Windows.Automation.WindowVisualState]::Maximized)
     }
-    (Find-MoreNavigationItem $window).SetFocus()
+    (Find-NavigationItem $window).SetFocus()
     [System.Windows.Forms.SendKeys]::SendWait('{ENTER}')
     [void](Find-ElementByAutomationId $window 'MoreTileOwnLog')
     Invoke-Element (Find-ElementByAutomationId $window 'MoreTileManagerHealth')
     [void](Find-ElementByAutomationId $window 'ManagerHealthFilter')
     # More remains selected while its tool is open. Use a real invocation, not UIA Select.
-    (Find-MoreNavigationItem $window).SetFocus()
+    (Find-NavigationItem $window).SetFocus()
     [System.Windows.Forms.SendKeys]::SendWait('{ENTER}')
     [void](Find-ElementByAutomationId $window 'MoreTileManagerHealth')
 
     Write-Host 'Moving Package Bundles between the sidebar and More from the context menu'
-    (Find-MoreNavigationItem $window).SetFocus()
+    (Find-NavigationItem $window).SetFocus()
     [System.Windows.Forms.SendKeys]::SendWait('+{F10}')
     $bundleOption = Find-ToggleByAutomationId ([System.Windows.Automation.AutomationElement]::RootElement) `
         'SidebarVisibilityBundles'
@@ -489,7 +493,7 @@ try {
     [System.Windows.Forms.SendKeys]::SendWait('{ENTER}')
     [void](Find-ElementByAutomationId $window 'MoreTileBundles')
 
-    (Find-MoreNavigationItem $window).SetFocus()
+    (Find-NavigationItem $window).SetFocus()
     [System.Windows.Forms.SendKeys]::SendWait('+{F10}')
     $bundleOption = Find-ToggleByAutomationId ([System.Windows.Automation.AutomationElement]::RootElement) `
         'SidebarVisibilityBundles'
@@ -512,7 +516,7 @@ try {
     }
 
     [void](Find-ElementByAutomationId $window 'MoreTileManagerHealth')
-    (Find-MoreNavigationItem $window).SetFocus()
+    (Find-NavigationItem $window).SetFocus()
     [System.Windows.Forms.SendKeys]::SendWait('+{F10}')
     $bundleOption = Find-ToggleByAutomationId ([System.Windows.Automation.AutomationElement]::RootElement) `
         'SidebarVisibilityBundles'
@@ -523,6 +527,18 @@ try {
         throw 'Package Bundles was not checked after moving to the sidebar.'
     }
     [System.Windows.Forms.SendKeys]::SendWait('{ESC}')
+    (Find-NavigationItem $window 'Package Bundles' 'BundlesNavigationButton').SetFocus()
+    [System.Windows.Forms.SendKeys]::SendWait('{ENTER}')
+    $bundlePageControl = [System.Windows.Automation.PropertyCondition]::new(
+        [System.Windows.Automation.AutomationElement]::NameProperty, 'Install selection'
+    )
+    $deadline = (Get-Date).AddSeconds(10)
+    while (-not $window.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $bundlePageControl)) {
+        if ((Get-Date) -ge $deadline) {
+            throw 'The restored sidebar item did not open Package Bundles.'
+        }
+        Start-Sleep -Milliseconds 100
+    }
 
     Stop-Process -Id $appProcess.Id -Force -ErrorAction SilentlyContinue
     $appProcess = Start-Process `
