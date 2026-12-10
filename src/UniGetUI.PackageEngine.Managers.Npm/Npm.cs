@@ -217,7 +217,12 @@ namespace UniGetUI.PackageEngine.Managers.NpmManager
             + " --json";
 
         public override IReadOnlyList<string> FindCandidateExecutableFiles() =>
-            CoreTools.WhichMultiple(OperatingSystem.IsWindows() ? "npm.cmd" : "npm");
+            OperatingSystem.IsWindows()
+                ? CoreTools.WhichMultiple("npm.cmd")
+                    .Concat(CoreTools.WhichMultiple("npm.exe"))
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .ToArray()
+                : CoreTools.WhichMultiple("npm");
 
         protected override void _loadManagerExecutableFile(
             out bool found,
