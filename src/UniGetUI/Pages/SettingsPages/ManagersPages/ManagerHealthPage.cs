@@ -127,8 +127,8 @@ public sealed partial class ManagerHealthPage : Page, ISettingsPage, IEnterLeave
                 && !state.Contains(query, StringComparison.OrdinalIgnoreCase))
                 continue;
 
-            StackPanel details = new() { Spacing = 8 };
-            details.Children.Add(Line(description));
+            string heading = $"{report.Manager.DisplayName} · {state}";
+            List<string> reportLines = [heading, description];
             foreach (var kind in Enum.GetValues<ManagerListingKind>())
             {
                 var listing = report.Record[kind];
@@ -142,8 +142,13 @@ public sealed partial class ManagerHealthPage : Page, ISettingsPage, IEnterLeave
                 if (listing.RecentDurationsMs.Count > 0)
                     status += "\n" + CoreTools.Translate("Average duration: {0} s",
                         (listing.RecentDurationsMs.Average() / 1000d).ToString("0.0"));
-                details.Children.Add(Line(status));
+                reportLines.Add(status);
             }
+
+            StackPanel details = new() { Spacing = 8 };
+            TextBlock reportText = Line(string.Join("\n\n", reportLines));
+            reportText.IsTextSelectionEnabled = true;
+            details.Children.Add(reportText);
 
             foreach (var action in report.Manager.GetMaintenanceActions())
             {
@@ -156,7 +161,7 @@ public sealed partial class ManagerHealthPage : Page, ISettingsPage, IEnterLeave
             var row = new Expander
             {
                 HorizontalAlignment = HorizontalAlignment.Stretch,
-                Header = $"{report.Manager.DisplayName} · {state}",
+                Header = heading,
                 Content = details,
                 IsExpanded = expanded.Contains(report.Manager.Id),
             };
