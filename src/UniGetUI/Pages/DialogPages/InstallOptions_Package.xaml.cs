@@ -233,6 +233,7 @@ namespace UniGetUI.Interface.Dialogs
             AbortUpdFailedCheck.IsChecked = Options.AbortOnPreUpdateFail;
             AbortUniFailedCheck.IsChecked = Options.AbortOnPreUninstallFail;
 
+            InitializePythonOptions();
             UiLoaded = true;
             EnableDisableControls(operation);
             _ = LoadIgnoredUpdates();
@@ -316,6 +317,7 @@ namespace UniGetUI.Interface.Dialogs
                     };
                 ResetDir.IsEnabled = Package.Manager.Capabilities.SupportsCustomLocations;
                 SelectDir.IsEnabled = Package.Manager.Capabilities.SupportsCustomLocations;
+                PythonOptionsPanel.IsEnabled = operation is not OperationType.Uninstall;
             }
 
             bool IsCLIEnabled = SecureSettings.Get(SecureSettings.K.AllowCLIArguments);
@@ -403,6 +405,7 @@ namespace UniGetUI.Interface.Dialogs
                 UninstallBeforeUpdateCheckBox?.IsChecked ?? false;
             options.OverridesNextLevelOpts = !FollowGlobalOptionsSwitch.IsOn;
             options.AutoUpdatePackage = AutoUpdatePackageCheckbox.IsChecked ?? false;
+            ReadPythonOptions(options);
 
             options.Architecture = "";
             var userSelection = ArchitectureComboBox.SelectedValue?.ToString() ?? "";

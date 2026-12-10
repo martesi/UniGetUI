@@ -68,5 +68,16 @@ namespace UniGetUI.PackageEngine.Interfaces.ManagerProviders
             InstallOptions options,
             OperationType operation
         );
+
+        IReadOnlyList<PythonInterpreterChoice> ListPythonInterpreters() => [];
+        PythonInterpreterOptions? GetLastUsedPythonOptions(IPackage package) => null;
+
+        string? GetFailureExplanation(
+            IPackage package,
+            OperationType operation,
+            IReadOnlyList<string> processOutput,
+            int returnCode,
+            InstallOptions? options = null
+        ) => null;
     }
 }

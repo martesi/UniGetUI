@@ -9,6 +9,9 @@ public struct OverridenInstallationOptions
     public bool PowerShell_UpdateThroughInstall = false;
     public bool? WinGet_SpecifyVersion = null;
     public bool Pip_BreakSystemPackages = false;
+    public string? Uv_PythonRequest;
+    public bool? Uv_ManagedPython;
+    public bool Uv_NoPythonDownloads;
     public bool WinGet_DropArchAndScope = false;
     public bool WinGet_UseLocalIdentifier = false;
 
