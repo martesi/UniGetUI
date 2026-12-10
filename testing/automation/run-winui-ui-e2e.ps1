@@ -452,6 +452,11 @@ try {
     Write-Host 'Opening Manager Health from Settings'
     Invoke-Element (Find-ElementByAutomationId $window 'SettingsBackButton')
     Invoke-Element (Find-ElementByAutomationId $window 'ManagersSettingsShortcut')
+    foreach ($managerId in @('msstore', 'uv')) {
+        Invoke-Element (Find-ElementByAutomationId $window "ManagerSettings_$managerId")
+        [void](Find-ElementByAutomationId $window "ManagerEnable_$managerId")
+        Invoke-Element (Find-ElementByAutomationId $window 'SettingsBackButton')
+    }
     Invoke-Element (Find-ElementByAutomationId $window 'ManagerHealthEntry')
     [void](Find-ElementByAutomationId $window 'ManagerHealthFilter')
     [void](Find-ElementByAutomationId $window 'ManagerHealthCheckAgain')

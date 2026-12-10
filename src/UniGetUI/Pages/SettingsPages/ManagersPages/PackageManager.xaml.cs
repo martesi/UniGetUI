@@ -2,6 +2,7 @@ using System.Diagnostics;
 using CommunityToolkit.WinUI.Controls;
 using ExternalLibraries.Clipboard;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Navigation;
 using UniGetUI.Core.Data;
@@ -14,13 +15,7 @@ using UniGetUI.PackageEngine;
 using UniGetUI.PackageEngine.Interfaces;
 using UniGetUI.PackageEngine.ManagerClasses.Manager;
 using UniGetUI.PackageEngine.Managers.BunManager;
-using UniGetUI.PackageEngine.Managers.CargoManager;
-using UniGetUI.PackageEngine.Managers.ChocolateyManager;
-using UniGetUI.PackageEngine.Managers.DotNetManager;
-using UniGetUI.PackageEngine.Managers.NpmManager;
 using UniGetUI.PackageEngine.Managers.PipManager;
-using UniGetUI.PackageEngine.Managers.PowerShell7Manager;
-using UniGetUI.PackageEngine.Managers.PowerShellManager;
 using UniGetUI.PackageEngine.Managers.ScoopManager;
 using UniGetUI.PackageEngine.Managers.VcpkgManager;
 using UniGetUI.PackageEngine.Managers.WingetManager;
@@ -57,36 +52,13 @@ namespace UniGetUI.Pages.SettingsPages.GeneralPages
 
         protected override void OnNavigatedTo(NavigationEventArgs e)
         {
-            Manager = null;
-            if (e.Parameter is not Type Manager_T)
+            if (e.Parameter is not Type managerType)
                 throw new InvalidDataException("The passed parameter was not a type");
-            // Can't do switch with types
-            if (Manager_T == typeof(WinGet))
-                Manager = PEInterface.WinGet;
-            else if (Manager_T == typeof(Chocolatey))
-                Manager = PEInterface.Chocolatey;
-            else if (Manager_T == typeof(Scoop))
-                Manager = PEInterface.Scoop;
-            else if (Manager_T == typeof(Npm))
-                Manager = PEInterface.Npm;
-            else if (Manager_T == typeof(Pip))
-                Manager = PEInterface.Pip;
-            else if (Manager_T == typeof(PowerShell))
-                Manager = PEInterface.PowerShell;
-            else if (Manager_T == typeof(PowerShell7))
-                Manager = PEInterface.PowerShell7;
-            else if (Manager_T == typeof(Cargo))
-                Manager = PEInterface.Cargo;
-            else if (Manager_T == typeof(Bun))
-                Manager = PEInterface.Bun;
-            else if (Manager_T == typeof(Vcpkg))
-                Manager = PEInterface.Vcpkg;
-            else if (Manager_T == typeof(DotNet))
-                Manager = PEInterface.DotNet;
-            else
+            if (!typeof(IPackageManager).IsAssignableFrom(managerType))
                 throw new InvalidCastException("The specified type was not a package manager!");
 
-            // The manager failed to construct at startup (see PEInterface): there is nothing to configure.
+            Manager = PEInterface.Managers.FirstOrDefault(manager => manager.GetType() == managerType);
+            // A manager that failed to construct at startup has no settings to show.
             if (Manager is null)
                 return;
 
@@ -94,6 +66,7 @@ namespace UniGetUI.Pages.SettingsPages.GeneralPages
 
             ApplyManagerState();
             EnableManager.KeyName = Manager.Name;
+            AutomationProperties.SetAutomationId(EnableManager, $"ManagerEnable_{Manager.Properties.Id}");
             EnableManager.Text = CoreTools
                 .Translate("Enable {pm}")
                 .Replace("{pm}", Manager.DisplayName);
