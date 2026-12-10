@@ -335,6 +335,13 @@ namespace UniGetUI.PackageEngine.PackageClasses
 
         public void Package_PropertyChanged(object? sender, PropertyChangedEventArgs e)
         {
+            DispatcherQueue dispatcher = _page.DispatcherQueue;
+            if (!dispatcher.HasThreadAccess)
+            {
+                dispatcher.TryEnqueue(() => Package_PropertyChanged(sender, e));
+                return;
+            }
+
             try
             {
                 if (e.PropertyName == nameof(Package.Tag))
