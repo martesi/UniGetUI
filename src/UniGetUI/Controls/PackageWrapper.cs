@@ -145,7 +145,11 @@ namespace UniGetUI.PackageEngine.PackageClasses
 
         public Task EnsureOptionalDetailsLoadedAsync()
         {
-            if (!_page.OptionalColumnsVisible || _optionalDetailsCts.IsCancellationRequested)
+            if (
+                !_page.OptionalColumnsVisible
+                || Package is InvalidImportedPackage
+                || _optionalDetailsCts.IsCancellationRequested
+            )
                 return Task.CompletedTask;
             return _optionalDetailsTask ??= LoadOptionalDetailsAsync();
         }

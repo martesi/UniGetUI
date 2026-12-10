@@ -15,6 +15,8 @@ namespace UniGetUI.PackageEngine.Interfaces
         public string Name { get; }
         public string DisplayName { get; }
         public IManagerSource DefaultSource { get; }
+
+        public IManagerSource? FindVirtualSource(string name, string id) => null;
         public IManagerLogger TaskLogger { get; }
         public IMultiSourceHelper SourcesHelper { get; }
         public IPackageDetailsHelper DetailsHelper { get; }

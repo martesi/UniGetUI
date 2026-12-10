@@ -897,7 +897,7 @@ namespace UniGetUI.Interface
                         + "                                                                                    .",
                     IsExpanded = false,
                 };
-                SourcesTreeView.RootNodes.Add(node);
+                InsertSourceNode(SourcesTreeView.RootNodes, node);
 
                 // Smart way to decide whether to check a source or not.
                 // - Always check a source by default if no sources are present
@@ -933,9 +933,9 @@ namespace UniGetUI.Interface
                 };
                 NodesForSources.TryAdd(source, item);
 
-                if (source.IsVirtualManager)
+                if (source.IsVirtualManager && source is not UnavailableSource)
                 {
-                    LocalPackagesNode.Children.Add(item);
+                    InsertSourceNode(LocalPackagesNode.Children, item);
                     if (!SourcesTreeView.RootNodes.Contains(LocalPackagesNode))
                     {
                         SourcesTreeView.RootNodes.Add(LocalPackagesNode);
@@ -944,9 +944,25 @@ namespace UniGetUI.Interface
                 }
                 else
                 {
-                    RootNodeForManager[source.Manager].Children.Add(item);
+                    InsertSourceNode(RootNodeForManager[source.Manager].Children, item);
                 }
             }
+        }
+
+        private void InsertSourceNode(IList<TreeViewNode> nodes, TreeViewNode item)
+        {
+            int index = 0;
+            while (
+                index < nodes.Count
+                && !ReferenceEquals(nodes[index], LocalPackagesNode)
+                && string.Compare(
+                    (string?)nodes[index].Content,
+                    (string?)item.Content,
+                    StringComparison.CurrentCultureIgnoreCase
+                ) <= 0
+            )
+                index++;
+            nodes.Insert(index, item);
         }
 
         private void FilterOptionsChanged(object sender, RoutedEventArgs e)

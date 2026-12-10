@@ -38,6 +38,8 @@ namespace UniGetUI.PackageEngine.ManagerClasses.Manager
         {
             get => Properties.DefaultSource;
         }
+        public virtual IManagerSource? FindVirtualSource(string name, string id) => null;
+
         public IManagerLogger TaskLogger { get; }
         public IReadOnlyList<ManagerDependency> Dependencies { get; protected set; } = [];
         public virtual System.Text.Encoding OutputEncoding => System.Text.Encoding.UTF8;

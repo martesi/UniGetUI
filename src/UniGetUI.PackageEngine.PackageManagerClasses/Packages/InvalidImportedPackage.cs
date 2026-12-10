@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using UniGetUI.Core.Tools;
@@ -81,17 +82,37 @@ namespace UniGetUI.PackageEngine.PackageClasses
 
         public string SourceAsString { get; }
 
+        private readonly string _managerName;
+        private readonly IPackage? _iconSource;
+
+        private static readonly ConcurrentDictionary<
+            (IPackageManager Manager, string Name),
+            IManagerSource
+        > _unavailableSources = new();
+
         public string AutomationName { get; }
 
         public event PropertyChangedEventHandler? PropertyChanged;
 
         public InvalidImportedPackage(SerializableIncompatiblePackage data, IManagerSource source)
+            : this(data, source, null) { }
+
+        public InvalidImportedPackage(Package native)
+            : this(native.AsSerializable_Incompatible(), native.Source, native) { }
+
+        private InvalidImportedPackage(
+            SerializableIncompatiblePackage data,
+            IManagerSource source,
+            IPackage? iconSource
+        )
         {
             Name = data.Name;
-            Id = data.Id.Split('\\')[^1];
+            Id = data.Id;
             VersionString = data.Version;
             NormalizedVersion = CoreTools.VersionStringToStruct(data.Version);
             SourceAsString = data.Source;
+            _managerName = data.ManagerName;
+            _iconSource = iconSource;
             AutomationName = data.Name;
             Manager = source.Manager;
             Source = source;
@@ -121,7 +142,35 @@ namespace UniGetUI.PackageEngine.PackageClasses
                 Id = Id,
                 Version = VersionString,
                 Source = SourceAsString,
+                ManagerName = _managerName,
             };
+        }
+
+        public static IManagerSource ResolveSource(
+            SerializableIncompatiblePackage data,
+            IEnumerable<IPackageManager> managers
+        )
+        {
+            if (data.ManagerName.Length == 0)
+                return NullSource.Instance;
+
+            IPackageManager? manager = managers.FirstOrDefault(candidate =>
+                candidate.Id.Equals(data.ManagerName, StringComparison.OrdinalIgnoreCase)
+                || candidate.Name.Equals(data.ManagerName, StringComparison.OrdinalIgnoreCase)
+                || candidate.DisplayName.Equals(data.ManagerName, StringComparison.OrdinalIgnoreCase)
+            );
+            if (manager is null)
+                return NullSource.Instance;
+
+            if (manager.FindVirtualSource(data.Source, data.Id) is { } local)
+                return local;
+
+            IManagerSource unavailable = _unavailableSources.GetOrAdd(
+                (manager, data.Source),
+                key => new UnavailableSource(key.Manager, key.Name)
+            );
+            unavailable.RefreshSourceNames();
+            return unavailable;
         }
 
         protected void OnPropertyChanged([CallerMemberName] string? name = null)
@@ -146,13 +195,10 @@ namespace UniGetUI.PackageEngine.PackageClasses
 
         public Uri GetIconUrl()
         {
-            return new Uri("ms-appx:///Assets/Images/package_color.png");
+            return GetIconUrlIfAny() ?? new Uri("ms-appx:///Assets/Images/package_color.png");
         }
 
-        public Uri? GetIconUrlIfAny()
-        {
-            return null;
-        }
+        public Uri? GetIconUrlIfAny() => _iconSource?.GetIconUrlIfAny();
 
         public Task<string> GetIgnoredUpdatesVersionAsync()
         {
@@ -220,6 +266,12 @@ namespace UniGetUI.PackageEngine.PackageClasses
         }
 
 #pragma warning restore CS1998
+    }
+
+    public sealed class UnavailableSource : ManagerSource
+    {
+        public UnavailableSource(IPackageManager manager, string name)
+            : base(manager, name, new Uri("about:blank"), isVirtualManager: true) { }
     }
 
     public class NullSource : IManagerSource
