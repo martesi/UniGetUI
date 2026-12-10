@@ -1,4 +1,5 @@
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using UniGetUI.Controls;
@@ -41,6 +42,31 @@ public sealed partial class MainView
         AddMovablePage(PageType.Updates, "Software Updates", "\uE895", UpdatesNavBtn);
         AddMovablePage(PageType.Installed, "Installed Packages", "\uE977", InstalledNavBtn);
         AddMovablePage(PageType.Bundles, "Package Bundles", "\uF133", BundlesNavBtn);
+        SettingsNavBtn.ContextFlyout = CreateSidebarVisibilityMenu();
+        ManagersNavBtn.ContextFlyout = CreateSidebarVisibilityMenu();
+        MoreNavBtn.ContextFlyout = CreateSidebarVisibilityMenu();
+        var paneMenu = CreateSidebarVisibilityMenu();
+        NavView.ContextRequested += (_, args) =>
+        {
+            // The NavigationView also contains the active page. Restrict the
+            // fallback to blank pane space; items supply their own flyouts.
+            if (args.Handled || _draggingPage is not null
+                || NavView.PaneDisplayMode == NavigationViewPaneDisplayMode.Top
+                || (!NavView.IsPaneOpen && NavView.DisplayMode == NavigationViewDisplayMode.Minimal)
+                || !args.TryGetPosition(NavView, out var point))
+                return;
+
+            double paneWidth = NavView.IsPaneOpen ? NavView.OpenPaneLength : NavView.CompactPaneLength;
+            double paneX = NavView.FlowDirection == FlowDirection.RightToLeft
+                ? NavView.ActualWidth - point.X : point.X;
+            if (paneX < 0 || paneX >= paneWidth)
+                return;
+
+            args.Handled = true;
+            paneMenu.ShowAt(NavView, point);
+        };
+        NavView.ContextCanceled += (_, _) => paneMenu.Hide();
+
         MoreNavBtn.InfoBadge = _moreBadge;
         ConfigureNavigationDrag(MoreNavBtn, null, (page, _) => MoveToMore(page), vertical: true);
         RefreshMoreNavigation();
@@ -119,8 +145,58 @@ public sealed partial class MainView
         menu.Items.Add(move);
         AddSidebarReorder(item, menu, id, earlier: true);
         AddSidebarReorder(item, menu, id, earlier: false);
-        item.ContextFlyout = menu;
+        menu.Opening += (_, _) => move.IsEnabled = _navigationPlacement.CanMoveToMore(id, AvailableMovablePages());
+        item.ContextFlyout = CreateSidebarVisibilityMenu(menu);
         ConfigureNavigationDrag(item, id, (source, after) => MoveToSidebar(source, id, after), vertical: true);
+    }
+
+    private MenuFlyout CreateSidebarVisibilityMenu(MenuFlyout? menu = null)
+    {
+        MenuFlyout flyout = menu ?? new MenuFlyout();
+        MenuFlyoutItemBase[] commands = [.. flyout.Items];
+        flyout.Opening += (_, _) =>
+        {
+            flyout.Items.Clear();
+            string[] available = AvailableMovablePages();
+            string[] sidebar = _navigationPlacement.SidebarPages(available);
+            foreach (string page in available)
+            {
+                bool shown = sidebar.Contains(page);
+                var toggle = new ToggleMenuFlyoutItem
+                {
+                    Text = CoreTools.Translate(_movablePages[Enum.Parse<PageType>(page)].Tile.Title),
+                    IsChecked = shown,
+                    IsEnabled = !shown || sidebar.Length > 1,
+                };
+                AutomationProperties.SetAutomationId(toggle, $"SidebarVisibility{page}");
+                toggle.RegisterPropertyChangedCallback(ToggleMenuFlyoutItem.IsCheckedProperty, (sender, _) =>
+                {
+                    bool show = ((ToggleMenuFlyoutItem)sender).IsChecked;
+                    MainApp.Dispatcher.TryEnqueue(() =>
+                    {
+                        flyout.Hide();
+                        if (show)
+                            MoveToSidebar(page);
+                        else
+                            MoveToMore(page);
+                    });
+                });
+                flyout.Items.Add(toggle);
+            }
+
+            flyout.Items.Add(new MenuFlyoutSeparator());
+            var reset = new MenuFlyoutItem { Text = CoreTools.Translate("Reset the navigation menu") };
+            reset.Click += (_, _) => ResetMoreNavigation();
+            flyout.Items.Add(reset);
+
+            if (commands.Length > 0)
+            {
+                flyout.Items.Add(new MenuFlyoutSeparator());
+                foreach (MenuFlyoutItemBase command in commands)
+                    flyout.Items.Add(command);
+            }
+        };
+        return flyout;
     }
 
     private void AddSidebarReorder(CustomNavViewItem item, MenuFlyout menu, string page, bool earlier)
