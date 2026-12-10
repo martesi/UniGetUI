@@ -63,6 +63,8 @@ namespace UniGetUI.PackageEngine.Interfaces.ManagerProviders
             OperationType operation
         );
 
+        public bool AppliesElevationRequirementsWhenQueued => false;
+
         public void ApplyOperationOverrides(
             IPackage package,
             InstallOptions options,
