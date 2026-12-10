@@ -1,0 +1,97 @@
+using UniGetUI.PackageEngine.Enums;
+using UniGetUI.PackageEngine.Interfaces;
+using UniGetUI.PackageEngine.Operations;
+using UniGetUI.PackageEngine.Operations.LockedFiles;
+using UniGetUI.PackageEngine.Serializable;
+using UniGetUI.PackageEngine.Tests.Infrastructure.Builders;
+using UniGetUI.PackageEngine.Tests.Infrastructure.Fakes;
+using UniGetUI.PackageOperations;
+using Xunit;
+
+namespace UniGetUI.PackageEngine.Tests;
+
+[Collection(nameof(OperationOrchestrationTestCollection))]
+public class RestartUpdateRetryStoreTests
+{
+    [Theory]
+    [InlineData("4", 1000, "4", 2000, false)]
+    [InlineData("4", 1000, "4", 500, false)]
+    [InlineData("4", 1000, "5", 2000, true)]
+    [InlineData("", 1000, "", 500, true)]
+    [InlineData("", 1000, "", 2000, false)]
+    [InlineData("", 0, "", 0, false)]
+    public void RequiresBootChangeOrResetUptime(
+        string beforeId,
+        long beforeUptime,
+        string currentId,
+        long currentUptime,
+        bool expected
+    ) => Assert.Equal(expected, RestartUpdateRetryStore.HasRestarted(beforeId, beforeUptime, currentId, currentUptime));
+
+    [Theory]
+    [InlineData(LockingProcessKind.Window, true)]
+    [InlineData(LockingProcessKind.Console, true)]
+    [InlineData(LockingProcessKind.Service, false)]
+    [InlineData(LockingProcessKind.Explorer, false)]
+    [InlineData(LockingProcessKind.Critical, false)]
+    public void ProtectedProcessesAreNotOfferedForClose(LockingProcessKind kind, bool closable)
+    {
+        var process = new LockingProcess(10, 20, "Example program", "example.exe", kind);
+        Assert.Equal(closable, process.CanBeClosed);
+    }
+
+    [Fact]
+    public async Task FailedUpdateNamesOwnersAndOnlyExplicitRetryQueuesAProcessClose()
+    {
+        var manager = new TestPackageManager();
+        string installFolder = Directory.CreateTempSubdirectory("unigetui-locks-test-").FullName;
+        manager.TestDetailsHelper.InstallLocationFactory = _ => installFolder;
+        var package = new PackageBuilder()
+            .WithManager(manager)
+            .WithId("Fixture.App")
+            .WithVersion("1.0")
+            .WithNewVersion("2.0")
+            .Build();
+        var owner = new LockingProcess(10, 20, "Fixture editor", "editor.exe", LockingProcessKind.Window);
+        var service = new LockingProcess(11, 21, "Fixture service", "service.exe", LockingProcessKind.Service);
+        using var operation = new InspectableUpdateOperation(package);
+        LockingProcessFinder.FindOverride = folder =>
+        {
+            Assert.Equal(installFolder, folder);
+            return [owner, service];
+        };
+        try
+        {
+            Assert.Equal(OperationVeredict.Failure, await operation.Evaluate(1));
+            Assert.Contains("Fixture editor", operation.Metadata.FailureMessage);
+            Assert.Contains("Fixture service", operation.Metadata.FailureMessage);
+            Assert.Empty(operation.Prepare(AbstractOperation.RetryMode.Retry));
+
+            var close = Assert.Single(operation.Prepare(AbstractOperation.RetryMode.Retry_CloseLockingApps));
+            Assert.IsType<CloseLockingProcessesOperation>(close.Operation);
+            Assert.Contains("Fixture editor", close.Operation.Metadata.Title);
+            Assert.DoesNotContain("Fixture service", close.Operation.Metadata.Title);
+
+            Assert.Equal(OperationVeredict.Success, await operation.Evaluate(0));
+            Assert.Empty(operation.LockingProcesses);
+            Assert.Empty(operation.Prepare(AbstractOperation.RetryMode.Retry));
+        }
+        finally
+        {
+            LockingProcessFinder.FindOverride = null;
+            Directory.Delete(installFolder);
+        }
+    }
+
+    private sealed class InspectableUpdateOperation(IPackage package)
+        : UpdatePackageOperation(package, new InstallOptions())
+    {
+        public Task<OperationVeredict> Evaluate(int code) => GetProcessVeredict(code, []);
+
+        public IReadOnlyList<InnerOperation> Prepare(string mode)
+        {
+            ApplyRetryAction(mode);
+            return GetAttemptPreOperations();
+        }
+    }
+}
