@@ -1,3 +1,4 @@
+using System.Globalization;
 using UniGetUI.Core.Tools;
 using UniGetUI.PackageEngine.Classes.Serializable;
 using UniGetUI.PackageEngine.Interfaces;
@@ -45,8 +46,16 @@ namespace UniGetUI.PackageEngine.PackageClasses
             var package = new Package(Name, Id, _version, Source, Manager);
             await InstallOptionsFactory.SaveForPackageAsync(installation_options, package);
 
-            if (updates_options.UpdatesIgnored)
-                await AddToIgnoredUpdatesAsync(updates_options.IgnoredVersion);
+            // A skipped version is stored even when UpdatesIgnored is false.
+            string ignoredVersion = updates_options.IgnoredVersion;
+            bool hasActivePause = ignoredVersion.StartsWith('<')
+                && DateOnly.TryParseExact(
+                    ignoredVersion[1..], "yyyy-MM-dd", CultureInfo.InvariantCulture,
+                    DateTimeStyles.None, out var until
+                )
+                && until > DateOnly.FromDateTime(DateTime.Today);
+            if (hasActivePause || (ignoredVersion.Length > 0 && !ignoredVersion.StartsWith('<')))
+                await AddToIgnoredUpdatesAsync(ignoredVersion);
 
             return package;
         }
