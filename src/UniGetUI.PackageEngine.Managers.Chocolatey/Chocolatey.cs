@@ -255,16 +255,25 @@ namespace UniGetUI.PackageEngine.Managers.ChocolateyManager
 
         internal static string? RootFolder(string? executablePath, string? configuredRoot)
         {
-            string? root = NormalizeDirectory(configuredRoot);
-            if (root is not null || !string.IsNullOrWhiteSpace(configuredRoot))
-                return root;
+            if (!string.IsNullOrWhiteSpace(configuredRoot))
+                return NormalizeLocalPath(configuredRoot);
 
-            string? executable = NormalizeDirectory(executablePath);
+            string? executable = NormalizeLocalPath(executablePath);
             string? directory = executable is null ? null : Path.GetDirectoryName(executable);
             if (directory is not null
                 && string.Equals(Path.GetFileName(directory), "bin", StringComparison.OrdinalIgnoreCase))
                 directory = Path.GetDirectoryName(directory);
             return directory;
+        }
+
+        private static string? NormalizeLocalPath(string? path)
+        {
+            if (string.IsNullOrWhiteSpace(path))
+                return null;
+
+            string expanded = Environment.ExpandEnvironmentVariables(path.Trim().Trim('"'));
+            return expanded.Length >= 3 && char.IsAsciiLetter(expanded[0]) && expanded[1] == ':'
+                && Path.IsPathFullyQualified(expanded) ? NormalizeDirectory(expanded) : null;
         }
 
         internal readonly record struct LegacyInstallVariablePlan(
