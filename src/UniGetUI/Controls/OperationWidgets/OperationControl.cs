@@ -603,6 +603,9 @@ public partial class OperationControl : INotifyPropertyChanged
         }
         else if (Operation is PackageOperation packageOp)
         {
+            if (packageOp is UpdatePackageOperation update)
+                AddLockingRetryOptions(update, callback, retryOptionsMenu);
+
             if (
                 !packageOp.Options.RunAsAdministrator
                 && packageOp.Package.Manager.Capabilities.CanRunAsAdmin

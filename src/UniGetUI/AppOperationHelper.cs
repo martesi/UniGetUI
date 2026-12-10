@@ -25,7 +25,7 @@ namespace UniGetUI;
 
 public partial class MainApp
 {
-    public static class Operations
+    public static partial class Operations
     {
         public static bool AreThereRunningOperations()
         {
