@@ -12,7 +12,7 @@ namespace UniGetUI.PackageEngine.Tests;
 
 public sealed class NuGetV2UpdatesTests
 {
-    private const int FeedMaxUrlLength = 11000;
+    private const int FeedMaxUrlLength = 1800;
 
     [Fact]
     public void GetAvailableUpdatesReportsEveryModuleWhenTheInstalledListExceedsTheFeedUrlLimit()
