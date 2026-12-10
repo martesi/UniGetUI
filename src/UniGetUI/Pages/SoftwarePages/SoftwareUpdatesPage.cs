@@ -413,18 +413,30 @@ namespace UniGetUI.Interface.SoftwarePages
                     );
                     await ShowAvailableUpdatesNotification(upgradablePackages);
                 }
-                else if (Settings.Get(Settings.K.AutomaticallyUpdatePackages))
+                else if (Settings.Get(Settings.K.AutomaticallyUpdatePackages)
+                    || CoreData.GetProcessArguments().Contains("--updateapps"))
                 {
-                    _ = MainApp.Operations.UpdateAll();
-                    await ShowUpgradingPackagesNotification(upgradablePackages);
-                }
-                else if (UniGetUI.Core.Data.CoreData.GetProcessArguments().Contains("--updateapps"))
-                {
-                    _ = MainApp.Operations.UpdateAll();
-                    await ShowUpgradingPackagesNotification(upgradablePackages);
-                    Logger.Warn(
-                        "Automatic install of updates has been enabled via Command Line (user settings have been overriden)"
-                    );
+                    List<IPackage> heldBack = [];
+                    List<IPackage> started = [];
+                    foreach (IPackage package in upgradablePackages)
+                    {
+                        if (package.InstalledVersionIsUnverified
+                            && package.VersionString is "" or "Unknown"
+                            && !(await InstallOptionsFactory.LoadApplicableAsync(package)).AutoUpdatePackage)
+                        {
+                            Logger.Warn($"The installed version of {package.Id} could not be read; skipping its automatic update.");
+                            heldBack.Add(package);
+                            continue;
+                        }
+
+                        if (await MainApp.Operations.Update(package, keepUpdatesPaused: true) is not null)
+                            started.Add(package);
+                    }
+
+                    if (started.Count > 0)
+                        await ShowUpgradingPackagesNotification(started);
+                    if (heldBack.Count > 0)
+                        await ShowAvailableUpdatesNotification(heldBack);
                 }
                 else
                 {
