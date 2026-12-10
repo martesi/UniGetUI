@@ -1,8 +1,12 @@
+using System.Globalization;
+using System.Text.Json.Nodes;
 using UniGetUI.Core.Data;
 using UniGetUI.Core.SettingsEngine;
 using UniGetUI.Core.SettingsEngine.SecureSettings;
 using UniGetUI.Interface.Enums;
 using UniGetUI.PackageEngine.Classes.Packages.Classes;
+using UniGetUI.PackageEngine.Classes.Serializable;
+using UniGetUI.PackageEngine.Interfaces;
 using UniGetUI.PackageEngine.PackageClasses;
 using UniGetUI.PackageEngine.PackageLoader;
 using UniGetUI.PackageEngine.Serializable;
@@ -137,6 +141,58 @@ public sealed class UpgradablePackagesLoaderTests : IDisposable
         Assert.Contains("Contoso.Ignored", loader.IgnoredPackages.Keys);
         Assert.False(await loader.EvaluatePackageAsync(supersededPackage));
     }
+
+    [Theory]
+    [InlineData("2.0.0")]
+    [InlineData("*")]
+    public async Task IgnoreRuleSurvivesABundleRoundTrip(string ignoredVersion)
+    {
+        var (manager, installed) = InstalledPackageForBundle();
+        await installed.AddToIgnoredUpdatesAsync(ignoredVersion);
+        string bundleEntry = (await installed.AsSerializableAsync()).AsJsonString();
+        await installed.RemoveFromIgnoredUpdatesAsync();
+
+        var registered = await ImportBundleEntry(bundleEntry, manager, installed);
+
+        Assert.Equal(ignoredVersion, await registered.GetIgnoredUpdatesVersionAsync());
+    }
+
+    [Theory]
+    [InlineData(-5)]
+    [InlineData(5)]
+    public async Task ImportRestoresOnlyAnActivePause(int days)
+    {
+        var (manager, installed) = InstalledPackageForBundle();
+        string pause = "<" + DateTime.Today.AddDays(days).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+        var entry = await installed.AsSerializableAsync();
+        entry.Updates.IgnoredVersion = pause;
+        entry.Updates.UpdatesIgnored = true;
+
+        var registered = await ImportBundleEntry(entry.AsJsonString(), manager, installed);
+
+        Assert.Equal(days > 0 ? pause : "", await registered.GetIgnoredUpdatesVersionAsync());
+    }
+
+    private static (IPackageManager Manager, IPackage Installed) InstalledPackageForBundle()
+    {
+        var manager = new PackageManagerBuilder().Build();
+        _ = new InstalledPackagesLoader([manager]);
+        _ = new DiscoverablePackagesLoader([manager]);
+        _ = new TestUpgradablePackagesLoader([manager]);
+        var installed = new PackageBuilder()
+            .WithManager(manager)
+            .WithId("Contoso.Tool")
+            .WithVersion("1.0.0")
+            .Build();
+        return (manager, installed);
+    }
+
+    private static Task<Package> ImportBundleEntry(string entry, IPackageManager manager, IPackage installed) =>
+        new ImportedPackage(
+            new SerializablePackage(JsonNode.Parse(entry)!),
+            manager,
+            installed.Source
+        ).RegisterAndGetPackageAsync();
 
     // Regression test for issue #5293: the installed version carried a Homebrew build revision
     // ("18.4_1"), which the version parser read as 18.41. That compared as greater than the
