@@ -167,6 +167,8 @@ public abstract class BasePkgOperationHelper : IPackageOperationHelper
     )
     { }
 
+    public virtual bool AppliesElevationRequirementsWhenQueued => false;
+
     public virtual void ApplyOperationOverrides(
         IPackage package,
         InstallOptions options,

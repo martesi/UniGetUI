@@ -79,6 +79,9 @@ namespace UniGetUI.PackageEngine.Operations
 
             Enqueued += (_, _) =>
             {
+                if (Package.Manager.OperationHelper.AppliesElevationRequirementsWhenQueued)
+                    Package.Manager.OperationHelper.ApplyElevationRequirements(Package, Options, Role);
+
                 ApplyCapabilities(
                     RequiresAdminRights(),
                     Options.InteractiveInstallation,
@@ -97,6 +100,8 @@ namespace UniGetUI.PackageEngine.Operations
             OperationSucceeded += (_, _) => SuccessHandled = HandleSuccess();
             OperationFailed += (_, _) => HandleFailure();
         }
+
+        public bool WillRunElevated => RequiresAdminRights();
 
         private bool RequiresAdminRights() =>
             !Settings.Get(Settings.K.ProhibitElevation)
