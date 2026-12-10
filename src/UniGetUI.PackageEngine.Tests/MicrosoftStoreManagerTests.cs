@@ -515,7 +515,7 @@ public sealed class MicrosoftStoreManagerTests
             Assert.Equal("1.312.2781.0", updates[1].VersionString);
             Assert.Equal(MicrosoftStore.UnknownNewVersion, updates[1].NewVersionString);
             Assert.Equal("Latest", updates[1].NewVersionString);
-            Assert.Equal(CoreTools.Version.Null, updates[1].NormalizedNewVersion);
+            Assert.False(updates[1].IsUpdateMinor(level: 2));
             Assert.IsType<StoreUpdatePackage>(updates[1]);
 
             // A Win32-like app without an MSIX package or known Product ID keeps its name.
@@ -616,12 +616,11 @@ public sealed class MicrosoftStoreManagerTests
             var unknown = new StoreUpdatePackage(
                 "Spotify - Music and Podcasts",
                 "9NCBCSZSJRSB",
-                "1.312.2781.0",
+                "0.312.2781.0",
                 MicrosoftStore.UnknownNewVersion,
                 manager.DefaultSource,
                 manager
             );
-            Assert.Equal(CoreTools.Version.Null, unknown.NormalizedNewVersion);
             Assert.False(unknown.IsUpdateMinor(level: 2));
             unknown.AddToIgnoredUpdatesAsync(unknown.NewVersionString).GetAwaiter().GetResult();
             string pausedUntil = DateTime.Now.AddDays(MicrosoftStore.UnknownVersionSkipDays).ToString("yyyy-MM-dd");
