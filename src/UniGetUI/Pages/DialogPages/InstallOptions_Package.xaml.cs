@@ -10,6 +10,7 @@ using UniGetUI.Core.SettingsEngine.SecureSettings;
 using UniGetUI.Core.Tools;
 using UniGetUI.PackageEngine.Enums;
 using UniGetUI.PackageEngine.Interfaces;
+using UniGetUI.PackageEngine.Managers.MicrosoftStoreManager;
 using UniGetUI.PackageEngine.Operations;
 using UniGetUI.PackageEngine.PackageClasses;
 using UniGetUI.PackageEngine.Serializable;
@@ -162,7 +163,9 @@ namespace UniGetUI.Interface.Dialogs
                 VersionComboBox.Visibility = Visibility.Collapsed;
                 VersionTextBox.Visibility = Visibility.Visible;
                 VersionTextBox.PlaceholderText = CoreTools.Translate("Latest");
-                VersionTextBox.Text = Options.Version;
+                VersionTextBox.Text = package.Manager.Capabilities.SupportsCustomVersions
+                    ? Options.Version
+                    : "";
                 VersionTextBox.TextChanged += (_, _) =>
                 {
                     string version = VersionTextBox.Text.Trim();
@@ -311,7 +314,9 @@ namespace UniGetUI.Interface.Dialogs
                         Package.Manager.Capabilities.SupportsCustomVersions
                         || Package.Manager.Capabilities.SupportsPreRelease
                     );
-                VersionTextBox.IsEnabled = operation is OperationType.Install or OperationType.None;
+                VersionTextBox.IsEnabled =
+                    operation is OperationType.Install or OperationType.None
+                    && Package.Manager.Capabilities.SupportsCustomVersions;
                 ScopeCombo.IsEnabled =
                     Package.Manager.Capabilities.SupportsCustomScopes
                     && operation switch
@@ -322,7 +327,10 @@ namespace UniGetUI.Interface.Dialogs
                     };
                 ResetDir.IsEnabled = Package.Manager.Capabilities.SupportsCustomLocations;
                 SelectDir.IsEnabled = Package.Manager.Capabilities.SupportsCustomLocations;
-                PythonOptionsPanel.IsEnabled = operation is not OperationType.Uninstall;
+                bool pythonOptionsEnabled = operation is not OperationType.Uninstall;
+                PythonInterpreterCombo.IsEnabled = pythonOptionsEnabled;
+                PythonSourceCombo.IsEnabled = pythonOptionsEnabled;
+                PythonNoDownloads.IsEnabled = pythonOptionsEnabled;
             }
 
             bool IsCLIEnabled = SecureSettings.Get(SecureSettings.K.AllowCLIArguments);
@@ -453,7 +461,9 @@ namespace UniGetUI.Interface.Dialogs
 
             if (!Package.Manager.Capabilities.CanListVersions)
             {
-                options.Version = VersionTextBox.Text.Trim();
+                options.Version = Package.Manager.Capabilities.SupportsCustomVersions
+                    ? VersionTextBox.Text.Trim()
+                    : "";
             }
             else if (
                 VersionComboBox.SelectedValue.ToString() != CoreTools.Translate("PreRelease")
@@ -548,21 +558,33 @@ namespace UniGetUI.Interface.Dialogs
         {
             if (!UiLoaded)
                 return;
-            InstallOptions options = await GetUpdatedOptions(updateDetachedOptions: false);
-            options = await InstallOptionsFactory.LoadApplicableAsync(
-                this.Package,
-                overridePackageOptions: options
-            );
-
-            var op = ProfileComboBox.SelectedIndex switch
+            int profile = ProfileComboBox.SelectedIndex;
+            var op = profile switch
             {
                 1 => OperationType.Update,
                 2 => OperationType.Uninstall,
                 _ => OperationType.Install,
             };
+
+            if (Package.Manager is MicrosoftStore && op is OperationType.Uninstall)
+            {
+                CommandBox.Text = CoreTools.Translate(
+                    "Microsoft Store has no standalone uninstall command."
+                );
+                return;
+            }
+
+            InstallOptions options = await GetUpdatedOptions(updateDetachedOptions: false);
+            options = await InstallOptionsFactory.LoadApplicableAsync(
+                this.Package,
+                overridePackageOptions: options
+            );
             var commandline = await Task.Run(() =>
                 Package.Manager.OperationHelper.GetStandaloneParameters(Package, options, op)
             );
+            if (ProfileComboBox.SelectedIndex != profile)
+                return;
+
             CommandBox.Text =
                 Package.Manager.Properties.ExecutableFriendlyName
                 + " "

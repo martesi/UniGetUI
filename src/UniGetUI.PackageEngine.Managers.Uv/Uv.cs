@@ -126,7 +126,7 @@ public sealed class Uv : PackageManager
                 if (tool.LatestVersion is not null && tool.IsPinnedToExactVersion)
                     logger.Log(
                         $"{tool.PackageId} {tool.Version} is pinned to {tool.VersionSpecifier}; "
-                            + $"it is listed as an update that reinstalls the tool at {tool.LatestVersion}"
+                            + $"omitting {tool.LatestVersion} from available updates to preserve the pin"
                     );
             }
 

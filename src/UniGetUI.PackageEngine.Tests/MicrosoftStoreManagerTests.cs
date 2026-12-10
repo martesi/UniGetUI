@@ -515,7 +515,7 @@ public sealed class MicrosoftStoreManagerTests
             Assert.Equal("1.312.2781.0", updates[1].VersionString);
             Assert.Equal(MicrosoftStore.UnknownNewVersion, updates[1].NewVersionString);
             Assert.Equal("Latest", updates[1].NewVersionString);
-            Assert.False(updates[1].IsUpdateMajor());
+            Assert.Equal(CoreTools.Version.Null, updates[1].NormalizedNewVersion);
             Assert.IsType<StoreUpdatePackage>(updates[1]);
 
             // A Win32-like app without an MSIX package or known Product ID keeps its name.
@@ -608,7 +608,8 @@ public sealed class MicrosoftStoreManagerTests
             IPackage update = Assert.Single(manager.GetAvailableUpdates());
             Assert.Equal("1.25.3131.0", update.VersionString);
             Assert.Equal("2.0.10.0", update.NewVersionString);
-            Assert.True(update.IsUpdateMajor());
+            Assert.Equal(1, update.NormalizedVersion.FirstDifferingComponent(update.NormalizedNewVersion));
+            Assert.False(update.IsUpdateMinor(level: 2));
 
             // An unknown new version is never taken for a major update. Skipping it cannot record
             // it, since every later update of the app would match: it pauses the app's updates.
@@ -620,7 +621,8 @@ public sealed class MicrosoftStoreManagerTests
                 manager.DefaultSource,
                 manager
             );
-            Assert.False(unknown.IsUpdateMajor());
+            Assert.Equal(CoreTools.Version.Null, unknown.NormalizedNewVersion);
+            Assert.False(unknown.IsUpdateMinor(level: 2));
             unknown.AddToIgnoredUpdatesAsync(unknown.NewVersionString).GetAwaiter().GetResult();
             string pausedUntil = DateTime.Now.AddDays(MicrosoftStore.UnknownVersionSkipDays).ToString("yyyy-MM-dd");
             Assert.Equal("<" + pausedUntil, IgnoredUpdatesDatabase.GetIgnoredVersion("microsoftstore\\9NCBCSZSJRSB"));
@@ -1184,8 +1186,8 @@ public sealed class MicrosoftStoreManagerTests
             manager.OperationHelper.GetParameters(storeIdPkg, new InstallOptions(), OperationType.Install)
         );
         Assert.Equal(
-            "store install 9NCBCSZSJRSB",
-            StandaloneCommand.Build(storeIdPkg, new InstallOptions(), OperationType.Install)
+            ["install", "9NCBCSZSJRSB"],
+            manager.OperationHelper.GetStandaloneParameters(storeIdPkg, new InstallOptions(), OperationType.Install)
         );
 
         var spacedNamePkg = new PackageBuilder()
@@ -1198,8 +1200,8 @@ public sealed class MicrosoftStoreManagerTests
             manager.OperationHelper.GetParameters(spacedNamePkg, new InstallOptions(), OperationType.Update)
         );
         Assert.Equal(
-            "store update \"Windows Terminal\" --apply",
-            StandaloneCommand.Build(spacedNamePkg, new InstallOptions(), OperationType.Update)
+            ["update", "\"Windows Terminal\"", "--apply"],
+            manager.OperationHelper.GetStandaloneParameters(spacedNamePkg, new InstallOptions(), OperationType.Update)
         );
 
         // Uninstalls run in-process (Remove-AppxPackage); store.exe has no command to show for them.
@@ -1208,7 +1210,7 @@ public sealed class MicrosoftStoreManagerTests
             manager.OperationHelper.GetParameters(spacedNamePkg, new InstallOptions(), OperationType.Uninstall)
         );
         Assert.Throws<InvalidOperationException>(() =>
-            StandaloneCommand.Build(spacedNamePkg, new InstallOptions(), OperationType.Uninstall)
+            manager.OperationHelper.GetStandaloneParameters(spacedNamePkg, new InstallOptions(), OperationType.Uninstall)
         );
 
         var optionLikePkg = new PackageBuilder()
@@ -1231,7 +1233,7 @@ public sealed class MicrosoftStoreManagerTests
             manager.OperationHelper.GetParameters(importedOptionPkg, new InstallOptions(), OperationType.Install)
         );
         Assert.Throws<InvalidOperationException>(() =>
-            StandaloneCommand.Build(importedOptionPkg, new InstallOptions(), OperationType.Install)
+            manager.OperationHelper.GetStandaloneParameters(importedOptionPkg, new InstallOptions(), OperationType.Install)
         );
     }
 
