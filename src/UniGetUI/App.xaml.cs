@@ -411,12 +411,15 @@ namespace UniGetUI
                 MainWindow.ProcessCommandLineParameters();
 
                 _ = CheckForMissingDependencies();
-                _ = Operations.RunUpdatesQueuedBeforeRestartAsync();
 
                 var i = await Task.Run(() => IntegrityTester.CheckIntegrity(allowRetry: true));
                 if (!i.Passed && !Settings.Get(Settings.K.DisableIntegrityChecks))
                 {
                     _ = DialogHelper.ShowIntegrityResult();
+                }
+                if (i.Passed)
+                {
+                    _ = Operations.RunUpdatesQueuedBeforeRestartAsync();
                 }
             }
             catch (Exception e)

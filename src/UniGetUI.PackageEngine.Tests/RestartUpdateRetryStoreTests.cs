@@ -14,23 +14,18 @@ namespace UniGetUI.PackageEngine.Tests;
 public class RestartUpdateRetryStoreTests
 {
     [Theory]
-    [InlineData("4", 1000, "4", 2000, false)]
-    [InlineData("4", 1000, "4", 500, false)]
-    [InlineData("4", 1000, "5", 2000, true)]
-    [InlineData("", 1000, "", 500, true)]
-    [InlineData("", 1000, "", 2000, false)]
-    [InlineData("", 0, "", 0, false)]
-    public void RequiresBootChangeOrResetUptime(
-        string beforeId,
-        long beforeUptime,
-        string currentId,
-        long currentUptime,
-        bool expected
-    ) => Assert.Equal(expected, RestartUpdateRetryStore.HasRestarted(beforeId, beforeUptime, currentId, currentUptime));
+    [InlineData("4", "4", false)]
+    [InlineData("4", "5", true)]
+    [InlineData("", "5", false)]
+    [InlineData("4", "", false)]
+    [InlineData("", "", false)]
+    public void RequiresKnownBootIdentityChange(string previousId, string currentId, bool expected) =>
+        Assert.Equal(expected, RestartUpdateRetryStore.HasRestarted(previousId, currentId));
 
     [Theory]
     [InlineData(LockingProcessKind.Window, true)]
-    [InlineData(LockingProcessKind.Console, true)]
+    [InlineData(LockingProcessKind.Console, false)]
+    [InlineData(LockingProcessKind.Unknown, false)]
     [InlineData(LockingProcessKind.Service, false)]
     [InlineData(LockingProcessKind.Explorer, false)]
     [InlineData(LockingProcessKind.Critical, false)]
@@ -54,27 +49,35 @@ public class RestartUpdateRetryStoreTests
             .Build();
         var owner = new LockingProcess(10, 20, "Fixture editor", "editor.exe", LockingProcessKind.Window);
         var service = new LockingProcess(11, 21, "Fixture service", "service.exe", LockingProcessKind.Service);
+        var console = new LockingProcess(12, 22, "Fixture console", "console.exe", LockingProcessKind.Console);
         using var operation = new InspectableUpdateOperation(package);
         LockingProcessFinder.FindOverride = folder =>
         {
             Assert.Equal(installFolder, folder);
-            return [owner, service];
+            return [owner, service, console];
         };
         try
         {
             Assert.Equal(OperationVeredict.Failure, await operation.Evaluate(1));
             Assert.Contains("Fixture editor", operation.Metadata.FailureMessage);
             Assert.Contains("Fixture service", operation.Metadata.FailureMessage);
+            Assert.Contains("Fixture console", operation.Metadata.FailureMessage);
+            using var configuredKill = new KillProcessOperation("unigetui-test-unused");
             Assert.Empty(operation.Prepare(AbstractOperation.RetryMode.Retry));
+            Assert.True(operation.Includes(configuredKill));
 
             var close = Assert.Single(operation.Prepare(AbstractOperation.RetryMode.Retry_CloseLockingApps));
+            Assert.False(operation.Includes(configuredKill));
+            Assert.True(operation.Includes(close.Operation));
             Assert.IsType<CloseLockingProcessesOperation>(close.Operation);
             Assert.Contains("Fixture editor", close.Operation.Metadata.Title);
             Assert.DoesNotContain("Fixture service", close.Operation.Metadata.Title);
+            Assert.DoesNotContain("Fixture console", close.Operation.Metadata.Title);
 
             Assert.Equal(OperationVeredict.Success, await operation.Evaluate(0));
             Assert.Empty(operation.LockingProcesses);
             Assert.Empty(operation.Prepare(AbstractOperation.RetryMode.Retry));
+            Assert.True(operation.Includes(configuredKill));
         }
         finally
         {
@@ -87,6 +90,8 @@ public class RestartUpdateRetryStoreTests
         : UpdatePackageOperation(package, new InstallOptions())
     {
         public Task<OperationVeredict> Evaluate(int code) => GetProcessVeredict(code, []);
+        public bool Includes(AbstractOperation operation) =>
+            ShouldRunPreOperation(new InnerOperation(operation, mustSucceed: true));
 
         public IReadOnlyList<InnerOperation> Prepare(string mode)
         {
