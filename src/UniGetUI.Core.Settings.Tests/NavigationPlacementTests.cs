@@ -65,6 +65,20 @@ public class NavigationPlacementTests
     }
 
     [Fact]
+    public void KeepOneSidebarPageWhileAllowingMoreReorderAndPin()
+    {
+        var state = new NavigationPlacement("", "Updates,Installed,Bundles,Drivers", "Drivers");
+
+        Assert.False(state.CanMoveToMore("Discover", PackagePages));
+        Assert.False(state.MoveToMore("Discover", PackagePages));
+        Assert.True(state.MoveToMore("Bundles", PackagePages, "Updates"));
+        Assert.Equal(["Bundles", "Updates", "Installed"], state.MorePages(PackagePages));
+        Assert.True(state.MoveToSidebar("Installed", PackagePages));
+        Assert.True(state.MoveToMore("Discover", PackagePages));
+        Assert.Equal(["Installed"], state.SidebarPages(PackagePages));
+    }
+
+    [Fact]
     public void ResetRestoresKnownPagesToTheSidebar()
     {
         var state = new NavigationPlacement("Bundles,Updates", "Drivers,Installed", "Drivers");

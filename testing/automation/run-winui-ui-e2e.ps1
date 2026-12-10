@@ -474,6 +474,35 @@ try {
     [System.Windows.Forms.SendKeys]::SendWait('{ENTER}')
     [void](Find-ElementByAutomationId $window 'MoreTileManagerHealth')
 
+    Write-Host 'Moving Package Bundles between the sidebar and More from the context menu'
+    (Find-MoreNavigationItem $window).SetFocus()
+    [System.Windows.Forms.SendKeys]::SendWait('+{F10}')
+    $bundleOption = Find-ToggleByAutomationId ([System.Windows.Automation.AutomationElement]::RootElement) `
+        'SidebarVisibilityBundles'
+    $bundleToggle = [System.Windows.Automation.TogglePattern]$bundleOption.GetCurrentPattern(
+        [System.Windows.Automation.TogglePattern]::Pattern
+    )
+    if ($bundleToggle.Current.ToggleState -ne [System.Windows.Automation.ToggleState]::On) {
+        throw 'Package Bundles was not checked in the sidebar menu.'
+    }
+    $bundleOption.SetFocus()
+    [System.Windows.Forms.SendKeys]::SendWait('{ENTER}')
+    [void](Find-ElementByAutomationId $window 'MoreTileBundles')
+
+    (Find-MoreNavigationItem $window).SetFocus()
+    [System.Windows.Forms.SendKeys]::SendWait('+{F10}')
+    $bundleOption = Find-ToggleByAutomationId ([System.Windows.Automation.AutomationElement]::RootElement) `
+        'SidebarVisibilityBundles'
+    $bundleToggle = [System.Windows.Automation.TogglePattern]$bundleOption.GetCurrentPattern(
+        [System.Windows.Automation.TogglePattern]::Pattern
+    )
+    if ($bundleToggle.Current.ToggleState -ne [System.Windows.Automation.ToggleState]::Off) {
+        throw 'Package Bundles was still checked after moving to More.'
+    }
+    $bundleOption.SetFocus()
+    [System.Windows.Forms.SendKeys]::SendWait('{ENTER}')
+    [void](Find-ElementByAutomationId $window 'BundlesNavigationButton')
+
     Stop-Process -Id $appProcess.Id -Force -ErrorAction SilentlyContinue
     $appProcess = Start-Process `
         -FilePath $executable `

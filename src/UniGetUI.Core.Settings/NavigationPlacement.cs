@@ -34,9 +34,12 @@ public sealed class NavigationPlacement(string sidebarOrder, string moreOrder, s
         return true;
     }
 
+    public bool CanMoveToMore(string page, IReadOnlyCollection<string> availablePages) =>
+        availablePages.Contains(page) && (_more.Contains(page) || SidebarPages(availablePages).Length > 1);
+
     public bool MoveToMore(string page, IReadOnlyCollection<string> availablePages, string? target = null, bool after = false)
     {
-        if (!availablePages.Contains(page) || page == target)
+        if (page == target || !CanMoveToMore(page, availablePages))
             return false;
 
         return Move(_more, page, target, after);
