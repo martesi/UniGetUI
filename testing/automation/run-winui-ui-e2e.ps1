@@ -8,6 +8,72 @@ Add-Type -AssemblyName UIAutomationClient
 Add-Type -AssemblyName UIAutomationTypes
 Add-Type -AssemblyName System.Windows.Forms
 
+Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+
+public static class E2EWindow
+{
+    [DllImport("user32.dll")]
+    public static extern IntPtr GetAncestor(IntPtr window, uint flags);
+
+    [DllImport("user32.dll")]
+    public static extern uint GetWindowThreadProcessId(IntPtr window, out uint processId);
+
+    [DllImport("user32.dll")]
+    public static extern bool ShowWindowAsync(IntPtr window, int command);
+
+    [DllImport("user32.dll")]
+    public static extern bool IsZoomed(IntPtr window);
+}
+'@
+
+function Maximize-AppWindow {
+    param(
+        [System.Windows.Automation.AutomationElement] $Window,
+        [System.Diagnostics.Process] $AppProcess
+    )
+
+    $pattern = $null
+    try {
+        if ($Window.TryGetCurrentPattern([System.Windows.Automation.WindowPattern]::Pattern, [ref] $pattern) -and
+            $pattern.Current.CanMaximize) {
+            $pattern.SetWindowVisualState([System.Windows.Automation.WindowVisualState]::Maximized)
+            return
+        }
+    }
+    catch {
+        Write-Host "UI Automation could not maximize the app window: $($_.Exception.Message)"
+    }
+
+    # Some WinUI automation roots expose the app's controls but not WindowPattern.
+    $handle = [IntPtr] $Window.Current.NativeWindowHandle
+    if ($handle -ne [IntPtr]::Zero) {
+        $handle = [E2EWindow]::GetAncestor($handle, 2) # GA_ROOT
+    }
+    if ($handle -eq [IntPtr]::Zero) {
+        $AppProcess.Refresh()
+        $handle = $AppProcess.MainWindowHandle
+    }
+
+    [uint32] $owner = 0
+    if ($AppProcess.HasExited -or $handle -eq [IntPtr]::Zero -or
+        [E2EWindow]::GetWindowThreadProcessId($handle, [ref] $owner) -eq 0 -or $owner -ne $AppProcess.Id) {
+        throw 'Cannot maximize a window that does not belong to the launched UniGetUI process.'
+    }
+
+    if (-not [E2EWindow]::ShowWindowAsync($handle, 3)) { # SW_MAXIMIZE
+        throw 'Windows could not maximize the UniGetUI window.'
+    }
+    $deadline = (Get-Date).AddSeconds(5)
+    while (-not [E2EWindow]::IsZoomed($handle)) {
+        if ((Get-Date) -ge $deadline) {
+            throw 'The UniGetUI window did not become maximized.'
+        }
+        Start-Sleep -Milliseconds 50
+    }
+}
+
 function Find-Executable {
     if ($ExecutablePath) {
         return (Resolve-Path $ExecutablePath).Path
@@ -467,12 +533,7 @@ try {
 
     Write-Host 'Opening More and its Manager Health tool'
     # The default CI window can clip the last footer item.
-    $windowPattern = [System.Windows.Automation.WindowPattern]$window.GetCurrentPattern(
-        [System.Windows.Automation.WindowPattern]::Pattern
-    )
-    if ($windowPattern.Current.CanMaximize) {
-        $windowPattern.SetWindowVisualState([System.Windows.Automation.WindowVisualState]::Maximized)
-    }
+    Maximize-AppWindow $window $appProcess
     (Find-NavigationItem $window).SetFocus()
     [System.Windows.Forms.SendKeys]::SendWait('{ENTER}')
     [void](Find-ElementByAutomationId $window 'MoreTileOwnLog')
