@@ -31,6 +31,7 @@ public sealed class ChocolateyManagerTests : IDisposable
         Guid.NewGuid().ToString("N")
     );
 
+
     public ChocolateyManagerTests()
     {
         Directory.CreateDirectory(_testRoot);
@@ -40,10 +41,12 @@ public sealed class ChocolateyManagerTests : IDisposable
         Settings.Set(Settings.K.EnableProxy, false);
         Settings.Set(Settings.K.EnableProxyAuth, false);
         Settings.SetValue(Settings.K.ProxyURL, "");
+
     }
 
     public void Dispose()
     {
+
         Settings.ResetSettings();
         CoreData.TEST_DataDirectoryOverride = null;
         if (Directory.Exists(_testRoot))
@@ -51,6 +54,7 @@ public sealed class ChocolateyManagerTests : IDisposable
             Directory.Delete(_testRoot, recursive: true);
         }
     }
+
 
     [Fact]
     public void GetProxyArgumentReturnsConfiguredProxyWhenAuthenticationIsDisabled()
