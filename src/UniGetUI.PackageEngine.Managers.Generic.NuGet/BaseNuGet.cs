@@ -561,7 +561,8 @@ namespace UniGetUI.PackageEngine.Managers.PowerShellManager
             return KeepUpdatesNewerThanInstalled(Packages, installedPackages);
         }
 
-        internal const int MaxV2UpdateUrlLength = 8000;
+        // PowerShell Gallery can reject valid GetUpdates URLs above roughly 2.6 KB.
+        internal const int MaxV2UpdateUrlLength = 1800;
 
         internal IReadOnlyList<string> BuildV2UpdateUrls(
             IManagerSource source,
