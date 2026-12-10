@@ -1,5 +1,6 @@
 #if WINDOWS
 using System.Collections.Concurrent;
+using System.Diagnostics;
 using Devolutions.Pinget.Core;
 using UniGetUI.Core.Data;
 using UniGetUI.Core.SettingsEngine;
