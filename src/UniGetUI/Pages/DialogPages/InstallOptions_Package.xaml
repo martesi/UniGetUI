@@ -407,6 +407,22 @@
                         WrappingMode="Wrap"
                       />
                     </Grid>
+                    <StackPanel x:Name="PythonOptionsPanel" Padding="4,8" Spacing="8" Visibility="Collapsed">
+                      <widgets:TranslatedTextBlock Text="Python" FontWeight="SemiBold" />
+                      <ComboBox x:Name="PythonInterpreterCombo" HorizontalAlignment="Stretch">
+                        <ComboBox.Header>
+                          <widgets:TranslatedTextBlock Text="Python interpreter:" />
+                        </ComboBox.Header>
+                      </ComboBox>
+                      <ComboBox x:Name="PythonSourceCombo" HorizontalAlignment="Stretch">
+                        <ComboBox.Header>
+                          <widgets:TranslatedTextBlock Text="Python source:" />
+                        </ComboBox.Header>
+                      </ComboBox>
+                      <CheckBox x:Name="PythonNoDownloads">
+                        <widgets:TranslatedTextBlock Text="Do not download Python interpreters" />
+                      </CheckBox>
+                    </StackPanel>
                   </StackPanel>
                 </controls:Case>
 
