@@ -161,13 +161,19 @@ public sealed partial class GitRepositoriesPage : Page, ISettingsPage
         _gitVersion = await Monitor.Git.GetGitVersionAsync();
         if (_gitVersion is null)
         {
-            ShowNotice(T("Git was not found"), T("Install Git and make sure it is on the PATH."),
-                InfoBarSeverity.Warning);
+            ShowGitMissing();
             return;
         }
 
         RenderClones();
         await RefreshAsync(GitRefreshMode.Inspect);
+    }
+
+    private void ShowGitMissing()
+    {
+        _gitVersion = null;
+        ShowNotice(T("Git was not found"), T("Install Git and make sure it is on the PATH."),
+            InfoBarSeverity.Warning);
     }
 
     private void SetEnabledControls()
@@ -193,6 +199,11 @@ public sealed partial class GitRepositoriesPage : Page, ISettingsPage
         try
         {
             await action();
+        }
+        catch (GitException ex) when (ex.InnerException is System.ComponentModel.Win32Exception)
+        {
+            Logger.Warn(ex);
+            ShowGitMissing();
         }
         catch (Exception ex) when (ex is GitException or IOException or UnauthorizedAccessException or InvalidOperationException)
         {
