@@ -7,11 +7,13 @@ using UniGetUI.PackageEngine.Managers.DotNetManager;
 using UniGetUI.PackageEngine.Managers.NpmManager;
 using UniGetUI.PackageEngine.Managers.PipManager;
 using UniGetUI.PackageEngine.Managers.PowerShell7Manager;
+using UniGetUI.PackageEngine.Managers.UvManager;
 using UniGetUI.PackageEngine.Managers.VcpkgManager;
 using UniGetUI.PackageEngine.PackageClasses;
 using UniGetUI.PackageEngine.PackageLoader;
 #if WINDOWS
 using UniGetUI.PackageEngine.Managers.ChocolateyManager;
+using UniGetUI.PackageEngine.Managers.MicrosoftStoreManager;
 using UniGetUI.PackageEngine.Managers.PowerShellManager;
 using UniGetUI.PackageEngine.Managers.ScoopManager;
 using UniGetUI.PackageEngine.Managers.WingetManager;
@@ -34,12 +36,14 @@ namespace UniGetUI.PackageEngine
         private const int ManagerLoadTimeout = 60; // 60 seconds timeout for Package Manager initialization (in seconds)
 #if WINDOWS
         public static readonly WinGet? WinGet = Create(() => new WinGet());
+        public static readonly MicrosoftStore? MicrosoftStore = Create(() => new MicrosoftStore());
         public static readonly Scoop? Scoop = Create(() => new Scoop());
         public static readonly Chocolatey? Chocolatey = Create(() => new Chocolatey());
 #endif
         public static readonly Npm? Npm = Create(() => new Npm());
         public static readonly Bun? Bun = Create(() => new Bun());
         public static readonly Pip? Pip = Create(() => new Pip());
+        public static readonly Uv? Uv = Create(() => new Uv());
         public static readonly DotNet? DotNet = Create(() => new DotNet());
         public static readonly PowerShell7? PowerShell7 = Create(() => new PowerShell7());
 #if WINDOWS
@@ -84,9 +88,15 @@ namespace UniGetUI.PackageEngine
 
         private static IPackageManager[] CreateManagers()
         {
-            List<IPackageManager?> candidates = [Npm, Bun, Pip, Cargo, Vcpkg, DotNet, PowerShell7];
+            List<IPackageManager?> candidates = [Npm, Bun, Pip, Uv, Cargo, Vcpkg, DotNet, PowerShell7];
 #if WINDOWS
-            candidates.InsertRange(0, [WinGet, Scoop, Chocolatey]);
+            candidates.InsertRange(0, [WinGet, MicrosoftStore, Scoop, Chocolatey]);
+            if (WinGet is { } winGet && MicrosoftStore is { } store)
+            {
+                // Preserve WinGet rows when both providers report the same Store app.
+                store.WinGetInstalledRows = wait => winGet.IsReady() ? winGet.PeekInstalledRows(wait) : null;
+                store.WinGetUpdateRows = wait => winGet.IsReady() ? winGet.PeekUpdateRows(wait) : null;
+            }
             candidates.Add(PowerShell);
 #else
             candidates.Insert(0, Homebrew);

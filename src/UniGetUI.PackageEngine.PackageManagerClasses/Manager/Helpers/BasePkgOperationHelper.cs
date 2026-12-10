@@ -175,4 +175,15 @@ public abstract class BasePkgOperationHelper : IPackageOperationHelper
         OperationType operation
     )
     { }
+    public virtual IReadOnlyList<PythonInterpreterChoice> ListPythonInterpreters() => [];
+
+    public virtual PythonInterpreterOptions? GetLastUsedPythonOptions(IPackage package) => null;
+
+    public virtual string? GetFailureExplanation(
+        IPackage package,
+        OperationType operation,
+        IReadOnlyList<string> processOutput,
+        int returnCode,
+        InstallOptions? options = null
+    ) => null;
 }

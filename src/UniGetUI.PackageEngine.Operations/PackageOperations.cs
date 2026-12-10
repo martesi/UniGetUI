@@ -359,6 +359,12 @@ namespace UniGetUI.PackageEngine.Operations
                 );
             }
 #endif
+            if (result is OperationVeredict.Failure &&
+                Package.Manager.OperationHelper.GetFailureExplanation(Package, CommandRole, Output, ReturnCode, Options) is { } explanation)
+            {
+                Metadata.FailureMessage = explanation;
+            }
+
             if (result is OperationVeredict.Failure
                 && Role is OperationType.Update
                 && (FailedBecauseFileIsInUse || Metadata.FailureMessage == _genericFailureMessage)
