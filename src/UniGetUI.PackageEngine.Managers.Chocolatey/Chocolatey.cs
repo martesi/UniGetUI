@@ -259,7 +259,7 @@ namespace UniGetUI.PackageEngine.Managers.ChocolateyManager
             if (root is not null || !string.IsNullOrWhiteSpace(configuredRoot))
                 return root;
 
-            string? executable = IPackage.NormalizeInstallLocation(executablePath);
+            string? executable = NormalizeDirectory(executablePath);
             string? directory = executable is null ? null : Path.GetDirectoryName(executable);
             if (directory is not null
                 && string.Equals(Path.GetFileName(directory), "bin", StringComparison.OrdinalIgnoreCase))
