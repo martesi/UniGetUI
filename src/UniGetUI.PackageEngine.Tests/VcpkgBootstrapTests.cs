@@ -8,7 +8,10 @@ using UniGetUI.PackageEngine.Managers.VcpkgManager;
 
 namespace UniGetUI.PackageEngine.Tests;
 
-[Collection(VcpkgGitDependencyTestCollection.Name)]
+[CollectionDefinition("vcpkg bootstrap", DisableParallelization = true)]
+public sealed class VcpkgBootstrapTestCollection;
+
+[Collection("vcpkg bootstrap")]
 public sealed class VcpkgBootstrapTests : IDisposable
 {
     private readonly string _testRoot = Path.Combine(
