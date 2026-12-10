@@ -499,9 +499,30 @@ try {
     if ($bundleToggle.Current.ToggleState -ne [System.Windows.Automation.ToggleState]::Off) {
         throw 'Package Bundles was still checked after moving to More.'
     }
-    $bundleOption.SetFocus()
-    [System.Windows.Forms.SendKeys]::SendWait('{ENTER}')
-    [void](Find-ElementByAutomationId $window 'BundlesNavigationButton')
+    $bundleToggle.Toggle()
+    $bundleTile = [System.Windows.Automation.PropertyCondition]::new(
+        [System.Windows.Automation.AutomationElement]::AutomationIdProperty, 'MoreTileBundles'
+    )
+    $deadline = (Get-Date).AddSeconds(10)
+    while ($window.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $bundleTile)) {
+        if ((Get-Date) -ge $deadline) {
+            throw 'Package Bundles did not leave More after moving to the sidebar.'
+        }
+        Start-Sleep -Milliseconds 100
+    }
+
+    [void](Find-ElementByAutomationId $window 'MoreTileManagerHealth')
+    (Find-MoreNavigationItem $window).SetFocus()
+    [System.Windows.Forms.SendKeys]::SendWait('+{F10}')
+    $bundleOption = Find-ToggleByAutomationId ([System.Windows.Automation.AutomationElement]::RootElement) `
+        'SidebarVisibilityBundles'
+    $bundleToggle = [System.Windows.Automation.TogglePattern]$bundleOption.GetCurrentPattern(
+        [System.Windows.Automation.TogglePattern]::Pattern
+    )
+    if ($bundleToggle.Current.ToggleState -ne [System.Windows.Automation.ToggleState]::On) {
+        throw 'Package Bundles was not checked after moving to the sidebar.'
+    }
+    [System.Windows.Forms.SendKeys]::SendWait('{ESC}')
 
     Stop-Process -Id $appProcess.Id -Force -ErrorAction SilentlyContinue
     $appProcess = Start-Process `
