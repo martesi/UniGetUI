@@ -1,0 +1,193 @@
+using System.Globalization;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
+using UniGetUI.Core.Data;
+using UniGetUI.Core.Logging;
+using UniGetUI.PackageEngine.Interfaces;
+using UniGetUI.PackageEngine.Serializable;
+
+namespace UniGetUI.PackageEngine.Operations.LockedFiles;
+
+public sealed record RestartUpdateRetry(
+    Guid Id,
+    string Manager,
+    string PackageId,
+    string Source,
+    string SourceKey,
+    string Version,
+    string BootId,
+    long UptimeMilliseconds,
+    JsonObject Options,
+    bool KeepUpdatesPaused
+)
+{
+    public bool Matches(IPackage package) =>
+        SamePackage(package)
+        && string.Equals(SourceKey, GetSourceKey(package), StringComparison.Ordinal)
+        && string.Equals(Version, package.NewVersionString, StringComparison.Ordinal);
+
+    internal static string GetSourceKey(IPackage package) =>
+        Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(package.Source.Url.OriginalString)));
+
+    internal bool SamePackage(IPackage package) =>
+        string.Equals(Manager, package.Manager.Id, StringComparison.OrdinalIgnoreCase)
+        && string.Equals(PackageId, package.Id, StringComparison.Ordinal)
+        && string.Equals(Source, package.Source.Name, StringComparison.Ordinal);
+}
+
+[JsonSerializable(typeof(List<RestartUpdateRetry>))]
+internal sealed partial class RestartUpdateRetryJsonContext : JsonSerializerContext { }
+
+public static class RestartUpdateRetryStore
+{
+    private const int MaximumEntries = 32;
+    private const long MaximumBytes = 1024 * 1024;
+    private static readonly object Gate = new();
+    private static readonly Lazy<string> CurrentBootId = new(ReadBootId);
+    private static string FilePath => Path.Join(CoreData.UniGetUIUserConfigurationDirectory, "RetryUpdatesAfterRestart.json");
+
+    public static bool IsQueued(IPackage package) =>
+        Access(() => Load().Any(entry => entry.SamePackage(package)), false);
+
+    public static bool Queue(UpdatePackageOperation operation)
+    {
+        if (!operation.CanRetryAfterRestart || !OperatingSystem.IsWindows())
+            return false;
+
+        var package = operation.Package;
+        if (string.IsNullOrWhiteSpace(package.NewVersionString))
+            return false;
+
+        InstallOptions options = operation.Options.Copy();
+        // The confirmed retry never carries a process-close request over a reboot.
+        options.KillBeforeOperation = [];
+        var entry = new RestartUpdateRetry(
+            Guid.NewGuid(),
+            package.Manager.Id,
+            package.Id,
+            package.Source.Name,
+            RestartUpdateRetry.GetSourceKey(package),
+            package.NewVersionString,
+            CurrentBootId.Value,
+            Environment.TickCount64,
+            options.AsJsonNode(),
+            operation.KeepUpdatesPaused
+        );
+
+        return Access(() =>
+        {
+            var entries = Load();
+            entries.RemoveAll(existing => existing.SamePackage(package));
+            if (entries.Count >= MaximumEntries)
+                return false;
+            entries.Add(entry);
+            Save(entries);
+            return true;
+        }, false);
+    }
+
+    public static bool Cancel(IPackage package) => Remove(entry => entry.SamePackage(package));
+
+    public static IReadOnlyList<RestartUpdateRetry> GetDue()
+    {
+        if (!OperatingSystem.IsWindows())
+            return [];
+
+        return Access<IReadOnlyList<RestartUpdateRetry>>(() => Load()
+            .Where(entry => HasRestarted(entry.BootId, entry.UptimeMilliseconds, CurrentBootId.Value, Environment.TickCount64))
+            .ToArray(), []);
+    }
+
+    public static bool Claim(RestartUpdateRetry entry) => Remove(current => current.Id == entry.Id);
+
+    internal static bool HasRestarted(string previousId, long previousUptime, string currentId, long currentUptime)
+    {
+        if (previousId.Length > 0 && currentId.Length > 0)
+            return !string.Equals(previousId, currentId, StringComparison.Ordinal);
+        return previousUptime > 0 && currentUptime >= 0 && currentUptime < previousUptime;
+    }
+
+    private static bool Remove(Predicate<RestartUpdateRetry> predicate) => Access(() =>
+    {
+        var entries = Load();
+        if (entries.RemoveAll(predicate) == 0)
+            return false;
+        Save(entries);
+        return true;
+    }, false);
+
+    private static T Access<T>(Func<T> operation, T fallback)
+    {
+        lock (Gate)
+        {
+            try
+            {
+                return operation();
+            }
+            catch (Exception ex)
+            {
+                Logger.Warn("Could not access the update retry queue");
+                Logger.Warn(ex);
+                return fallback;
+            }
+        }
+    }
+
+    private static List<RestartUpdateRetry> Load()
+    {
+        var file = new FileInfo(FilePath);
+        if (!file.Exists)
+            return [];
+        if (file.Length > MaximumBytes)
+            throw new InvalidDataException("The update retry queue is too large");
+        return JsonSerializer.Deserialize(File.ReadAllBytes(file.FullName),
+            RestartUpdateRetryJsonContext.Default.ListRestartUpdateRetry) ?? [];
+    }
+
+    private static void Save(List<RestartUpdateRetry> entries)
+    {
+        string path = FilePath;
+        if (entries.Count == 0)
+        {
+            File.Delete(path);
+            return;
+        }
+
+        byte[] data = JsonSerializer.SerializeToUtf8Bytes(entries, RestartUpdateRetryJsonContext.Default.ListRestartUpdateRetry);
+        if (data.Length > MaximumBytes)
+            throw new InvalidDataException("The update retry queue is too large");
+        string temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        try
+        {
+            File.WriteAllBytes(temp, data);
+            File.Move(temp, path, overwrite: true);
+        }
+        finally
+        {
+            File.Delete(temp);
+        }
+    }
+
+    private static string ReadBootId()
+    {
+        if (!OperatingSystem.IsWindows())
+            return "";
+        try
+        {
+            const string bootCounterPath =
+                @"HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management\PrefetchParameters";
+            return Microsoft.Win32.Registry.GetValue(bootCounterPath, "BootId", null) is int counter && counter > 0
+                ? counter.ToString(CultureInfo.InvariantCulture)
+                : "";
+        }
+        catch (Exception ex)
+        {
+            Logger.Warn("Could not read the Windows boot counter for the update retry queue");
+            Logger.Warn(ex);
+            return "";
+        }
+    }
+}

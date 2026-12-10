@@ -12,6 +12,7 @@ using UniGetUI.PackageEngine.Interfaces.ManagerProviders;
 using UniGetUI.PackageEngine.ManagerClasses.Manager;
 using UniGetUI.PackageEngine.PackageClasses;
 using UniGetUI.PackageEngine.PackageLoader;
+using UniGetUI.PackageEngine.Operations.LockedFiles;
 using UniGetUI.PackageEngine.Serializable;
 using UniGetUI.PackageEngine.Structs;
 using UniGetUI.PackageOperations;
@@ -30,6 +31,13 @@ namespace UniGetUI.PackageEngine.Operations
         public readonly OperationType Role;
         private readonly UninstallPackageOperation? _uninstallBeforeReinstall;
         private bool _reinstallsThisAttempt;
+        private readonly string _genericFailureMessage;
+        private IReadOnlyList<LockingProcess> _lockingProcessesToClose = [];
+        public IReadOnlyList<LockingProcess> LockingProcesses { get; private set; } = [];
+        public bool CanRetryAfterRestart => Role is OperationType.Update
+            && Status is OperationStatus.Failed
+            && (LockingProcesses.Count > 0 || FailedBecauseFileIsInUse);
+        private bool FailedBecauseFileIsInUse { get; set; }
         private OperationType CommandRole => _reinstallsThisAttempt ? OperationType.Install : Role;
         public Task SuccessHandled { get; private set; } = Task.CompletedTask;
 
@@ -76,6 +84,7 @@ namespace UniGetUI.PackageEngine.Operations
             }
 
             Initialize();
+            _genericFailureMessage = Metadata.FailureMessage;
 
             Enqueued += (_, _) =>
             {
@@ -94,6 +103,8 @@ namespace UniGetUI.PackageEngine.Operations
                     Package.SetTag(PackageTag.Default);
             };
             OperationSucceeded += (_, _) => Package.Manager.InvalidateInstalledPackages();
+            if (Role is OperationType.Update)
+                OperationSucceeded += (_, _) => RestartUpdateRetryStore.Cancel(Package);
             OperationSucceeded += (_, _) => SuccessHandled = HandleSuccess();
             OperationFailed += (_, _) => HandleFailure();
         }
@@ -104,6 +115,7 @@ namespace UniGetUI.PackageEngine.Operations
 
         protected override void ApplyRetryAction(string retryMode)
         {
+            _lockingProcessesToClose = [];
             switch (retryMode)
             {
                 case RetryMode.Retry_AsAdmin:
@@ -114,6 +126,9 @@ namespace UniGetUI.PackageEngine.Operations
                     break;
                 case RetryMode.Retry_SkipIntegrity:
                     Options.SkipHashCheck = true;
+                    break;
+                case RetryMode.Retry_CloseLockingApps when Role is OperationType.Update:
+                    _lockingProcessesToClose = LockingProcesses.Where(process => process.CanBeClosed).ToArray();
                     break;
                 case RetryMode.Retry:
                     break;
@@ -302,11 +317,14 @@ namespace UniGetUI.PackageEngine.Operations
             );
         }
 
-        protected sealed override Task<OperationVeredict> GetProcessVeredict(
+        protected sealed override async Task<OperationVeredict> GetProcessVeredict(
             int ReturnCode,
             List<string> Output
         )
         {
+            LockingProcesses = [];
+            FailedBecauseFileIsInUse = false;
+            Metadata.FailureMessage = _genericFailureMessage;
             var result = Package.Manager.OperationHelper.GetResult(
                 Package,
                 CommandRole,
@@ -317,6 +335,7 @@ namespace UniGetUI.PackageEngine.Operations
             if (result is OperationVeredict.Failure
                 && Output.Any(line => line.Contains("[WinError 32]", StringComparison.Ordinal)))
             {
+                FailedBecauseFileIsInUse = true;
                 Metadata.FailureMessage = CoreTools.Translate(
                     "A file of {package} is in use by another program. Close any program that may be using it, then try again",
                     new Dictionary<string, object?> { { "package", Package.Name } }
@@ -335,7 +354,51 @@ namespace UniGetUI.PackageEngine.Operations
                 );
             }
 #endif
-            return Task.FromResult(result);
+            if (result is OperationVeredict.Failure
+                && Role is OperationType.Update
+                && (FailedBecauseFileIsInUse || Metadata.FailureMessage == _genericFailureMessage)
+                && LockingProcessFinder.IsAvailable)
+            {
+                await ExplainLockingProcessesAsync();
+            }
+
+            return result;
+        }
+
+        private async Task ExplainLockingProcessesAsync()
+        {
+            try
+            {
+                LockingProcesses = await Task.Run(() =>
+                    LockingProcessFinder.FindInFolder(Package.Manager.DetailsHelper.GetInstallLocation(Package)),
+                    CancellationToken
+                );
+            }
+            catch (OperationCanceledException) when (CancellationToken.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (Exception ex)
+            {
+                Logger.Warn($"Could not identify the programs using files for {Package.Id}");
+                Logger.Warn(ex);
+                return;
+            }
+
+            if (LockingProcesses.Count == 0)
+                return;
+
+            Metadata.FailureMessage = string.Join(
+                "\n",
+                CoreTools.Translate(
+                    "{package} is in use by these programs:",
+                    new Dictionary<string, object?> { { "package", Package.Name } }
+                ),
+                LockingProcessNames.BulletList(LockingProcesses),
+                LockingProcesses.Any(process => process.CanBeClosed)
+                    ? CoreTools.Translate("Close them, then try again")
+                    : CoreTools.Translate("Try again after restarting your computer")
+            );
         }
 
         private static bool IsWinGetManager(IPackageManager manager)
@@ -511,6 +574,8 @@ namespace UniGetUI.PackageEngine.Operations
         protected override IReadOnlyList<InnerOperation> GetAttemptPreOperations()
         {
             List<InnerOperation> operations = [.. base.GetAttemptPreOperations()];
+            if (_lockingProcessesToClose.Count > 0)
+                operations.Add(new InnerOperation(new CloseLockingProcessesOperation(_lockingProcessesToClose), mustSucceed: false));
             if (_uninstallBeforeReinstall is null)
                 return operations;
 
