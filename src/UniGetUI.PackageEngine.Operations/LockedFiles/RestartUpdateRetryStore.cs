@@ -4,6 +4,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
+using System.Text.Json.Serialization.Metadata;
 using UniGetUI.Core.Data;
 using UniGetUI.Core.Logging;
 using UniGetUI.Core.Tools;
@@ -53,6 +54,9 @@ public static class RestartUpdateRetryStore
     private const long MaximumBytes = 1024 * 1024;
     private static readonly object Gate = new();
     private static readonly Lazy<string> CurrentBootId = new(ReadBootId);
+    private static JsonTypeInfo<List<RestartUpdateRetry>> EntriesJsonTypeInfo =>
+        RestartUpdateRetryJsonContext.Default.ListRestartUpdateRetry;
+
     private static string FilePath => Path.Join(CoreData.UniGetUIUserConfigurationDirectory, "RetryUpdatesAfterRestart.json");
 
     public static bool CanDetectRestart => OperatingSystem.IsWindows() && CurrentBootId.Value.Length > 0;
@@ -152,8 +156,7 @@ public static class RestartUpdateRetryStore
             return [];
         if (file.Length > MaximumBytes)
             throw new InvalidDataException("The update retry queue is too large");
-        return JsonSerializer.Deserialize(File.ReadAllBytes(file.FullName),
-            RestartUpdateRetryJsonContext.Default.ListRestartUpdateRetry) ?? [];
+        return JsonSerializer.Deserialize(File.ReadAllBytes(file.FullName), EntriesJsonTypeInfo) ?? [];
     }
 
     private static void Save(List<RestartUpdateRetry> entries)
@@ -165,7 +168,7 @@ public static class RestartUpdateRetryStore
             return;
         }
 
-        byte[] data = JsonSerializer.SerializeToUtf8Bytes(entries, RestartUpdateRetryJsonContext.Default.ListRestartUpdateRetry);
+        byte[] data = JsonSerializer.SerializeToUtf8Bytes(entries, EntriesJsonTypeInfo);
         if (data.Length > MaximumBytes)
             throw new InvalidDataException("The update retry queue is too large");
         string temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
