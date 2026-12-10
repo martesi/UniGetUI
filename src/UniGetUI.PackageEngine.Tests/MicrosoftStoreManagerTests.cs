@@ -637,6 +637,19 @@ public sealed class MicrosoftStoreManagerTests
         });
     }
 
+    [Theory]
+    [InlineData("0.312.2781.0", MicrosoftStore.UnknownNewVersion, null)]
+    [InlineData("1.312.2781.0", MicrosoftStore.UnknownNewVersion, null)]
+    [InlineData(MicrosoftStore.UnknownNewVersion, "0.312.2781.0", null)]
+    [InlineData("0.312.2781.0", "0.312.2782.0", -1)]
+    [InlineData("0.312.2782.0", "0.312.2781.0", 1)]
+    [InlineData("0.312.2781.0", "0.312.2781.0", 0)]
+    public void CompareVersions_OrdersConcreteVersionsOnly(string versionA, string versionB, int? expected)
+    {
+        int? comparison = new MicrosoftStore().CompareVersions(versionA, versionB);
+        Assert.Equal(expected, comparison is int value ? Math.Sign(value) : (int?)null);
+    }
+
     [Fact]
     public void StoreErrorsWithExitCodeZeroMarkListingsIncomplete()
     {

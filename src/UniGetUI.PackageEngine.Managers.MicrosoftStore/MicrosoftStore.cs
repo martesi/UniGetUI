@@ -26,9 +26,8 @@ public sealed partial class MicrosoftStore : PackageManager, IPackagePriceProvid
 
     /// <summary>
     /// Offered as the new version of an update whose version <c>store updates</c> does not report.
-    /// It has no digits, so it never reads as a major update and never compares as older than the
-    /// installed version. It is never stored as a skipped version: every later update of the app
-    /// would carry it too, so skipping one would hide them all (see <see cref="StoreUpdatePackage"/>).
+    /// It cannot be ordered against a concrete version. It is never stored as a skipped version:
+    /// every later update of the app can carry it (see <see cref="StoreUpdatePackage"/>).
     /// </summary>
     internal const string UnknownNewVersion = "Latest";
 
@@ -64,6 +63,11 @@ public sealed partial class MicrosoftStore : PackageManager, IPackagePriceProvid
     public override bool IdentifiersAreQuotedOnCommandLine => true;
 
     public override bool ExpectsInstalledPackages => false;
+
+    public override int? CompareVersions(string versionA, string versionB) =>
+        versionA == UnknownNewVersion || versionB == UnknownNewVersion
+            ? null
+            : base.CompareVersions(versionA, versionB);
 
     // A timed-out listing is retried after AttemptFastRepair, which this manager has none of:
     // the retry would only run the same store.exe command again.
