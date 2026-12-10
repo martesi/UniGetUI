@@ -53,6 +53,7 @@ namespace UniGetUI.Pages.SettingsPages
                 };
                 button.CornerRadius = first ? new CornerRadius(8, 8, 0, 0) : new CornerRadius(0);
                 button.BorderThickness = first ? new Thickness(1) : new Thickness(1, 0, 1, 1);
+                AutomationProperties.SetAutomationId(button, $"ManagerSettings_{manager.Properties.Id}");
                 button.Click += (_, _) => NavigationRequested?.Invoke(this, manager.GetType());
 
                 var statusIcon = new FontIcon()

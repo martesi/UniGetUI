@@ -90,6 +90,42 @@ public sealed class BundleImportFilterTests
         Assert.True(report.IsEmpty);
     }
 
+    [Theory]
+    [InlineData("cpython-3.13.2-windows-x86_64-none")]
+    [InlineData("cpython-3.12.8+freethreaded-windows-x86_64-none")]
+    [InlineData("pypy-3.11.17-windows-aarch64-none")]
+    public void UvCatalogRequestsAreKept(string request)
+    {
+        var (options, report) = Filter(
+            new InstallOptions { Uv_PythonRequest = request, Uv_PythonOptionsChosen = true },
+            shellInterpreted: false
+        );
+
+        Assert.Equal(request, options.Uv_PythonRequest);
+        Assert.True(options.Uv_PythonOptionsChosen);
+        Assert.True(report.IsEmpty);
+    }
+
+    [Theory]
+    [InlineData(@"C:\test\python.exe")]
+    [InlineData("./python")]
+    [InlineData("python.exe")]
+    [InlineData(@"\\files\tools\python.exe")]
+    [InlineData("cpython-3.13.2-windows-x86_64-none/")]
+    public void NonCatalogUvRequestsAreStrippedEvenWhenCustomArgumentsAreAllowed(string request)
+    {
+        var (options, report) = Filter(
+            new InstallOptions { Uv_PythonRequest = request, Uv_NoPythonDownloads = true },
+            shellInterpreted: false
+        );
+
+        Assert.Empty(options.Uv_PythonRequest);
+        Assert.True(options.Uv_NoPythonDownloads);
+        var entry = Assert.Single(EntriesFor(report));
+        Assert.False(entry.Allowed);
+        Assert.Contains("Python interpreter request", entry.Line);
+    }
+
     [Fact]
     public void PrePostCommandsAreStrippedWhenTheSecureSettingIsOff()
     {

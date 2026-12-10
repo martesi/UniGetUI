@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using UniGetUI.Core.SettingsEngine.SecureSettings;
 using UniGetUI.Core.Tools;
 using UniGetUI.Interface.Enums;
@@ -5,7 +6,7 @@ using UniGetUI.PackageEngine.Serializable;
 
 namespace UniGetUI.PackageEngine.Classes.Manager.Classes;
 
-public static class BundleImportFilter
+public static partial class BundleImportFilter
 {
     public static bool CliArgumentsAllowed() =>
         SecureSettings.Get(SecureSettings.K.AllowCLIArguments)
@@ -99,8 +100,24 @@ public static class BundleImportFilter
                 options.Version,
                 "Requested version"
             );
+        // Bundles can select a uv catalog interpreter, not an executable or directory on disk.
+        if (options.Uv_PythonRequest.Length != 0 && !UvCatalogSelector().IsMatch(options.Uv_PythonRequest))
+        {
+            Add(ref report, packageId, "Python interpreter request: not a portable uv catalog selector", false);
+            options.Uv_PythonRequest = "";
+        }
+
         return options;
     }
+
+    [GeneratedRegex(
+        @"\A(?:cpython|pypy|graalpy|pyodide)-[0-9]{1,2}\.[0-9]{1,2}\.[0-9]{1,3}(?:(?:a|b|rc)[0-9]{1,3})?" +
+        @"(?:\+(?:debug|freethreaded))?-(?:windows-(?:x86_64|aarch64|i686|x86)-none|" +
+        @"macos-(?:x86_64|aarch64)-none|" +
+        @"linux-(?:x86_64|aarch64|i686|s390x|powerpc64le|riscv64|armv7)-(?:gnu|musl|gnueabihf|musleabihf))\z",
+        RegexOptions.CultureInvariant
+    )]
+    private static partial Regex UvCatalogSelector();
 
     private static void ReportList(
         ref BundleReport report,
