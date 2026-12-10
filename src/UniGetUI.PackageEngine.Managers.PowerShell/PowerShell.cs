@@ -109,7 +109,9 @@ namespace UniGetUI.PackageEngine.Managers.PowerShellManager
                 p
             );
 
+            PrepareProcessEnvironment(p.StartInfo.Environment);
             p.Start();
+            Task<string> stderr = p.StandardError.ReadToEndAsync();
             string? line;
             List<string> outputLines = [];
             while ((line = p.StandardOutput.ReadLine()) is not null)
@@ -118,7 +120,7 @@ namespace UniGetUI.PackageEngine.Managers.PowerShellManager
                 outputLines.Add(line);
             }
 
-            logger.AddToStdErr(p.StandardError.ReadToEnd());
+            logger.AddToStdErr(stderr.GetAwaiter().GetResult());
             p.WaitForExit();
             logger.Close(p.ExitCode);
 
@@ -145,6 +147,22 @@ namespace UniGetUI.PackageEngine.Managers.PowerShellManager
             found = _found;
             path = _path;
             callArguments = " -NoProfile -Command";
+        }
+
+        internal static void PrepareProcessEnvironment(IDictionary<string, string?> environment)
+        {
+            string systemTemp = Path.Join(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "Temp");
+            string userTemp = Path.Join(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Temp");
+            foreach (string variable in new[] { "TEMP", "TMP" })
+            {
+                if (environment.TryGetValue(variable, out string? value)
+                    && value is not null
+                    && string.Equals(Path.TrimEndingDirectorySeparator(value), systemTemp, StringComparison.OrdinalIgnoreCase))
+                {
+                    Directory.CreateDirectory(userTemp);
+                    environment[variable] = userTemp;
+                }
+            }
         }
 
         protected override IReadOnlyList<string> _getOperationCallArgs(
