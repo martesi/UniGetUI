@@ -12,6 +12,8 @@ using UniGetUI.PackageEngine.PackageClasses;
 using UniGetUI.PackageEngine.Serializable;
 using UniGetUI.PackageEngine.Tests.Infrastructure.Assertions;
 using UniGetUI.PackageEngine.Tests.Infrastructure.Builders;
+using UniGetUI.PackageEngine.Tests.Infrastructure.Fakes;
+using UniGetUI.PackageEngine.PackageLoader;
 
 namespace UniGetUI.PackageEngine.Tests;
 
@@ -24,7 +26,6 @@ public sealed class WinGetManagerTestCollection
 [Collection(WinGetManagerTestCollection.Name)]
 public sealed class WinGetManagerTests : IDisposable
 {
-using UniGetUI.PackageEngine.Tests.Infrastructure.Fakes;
     // Issue #3889: WinGet reports an installed version outside every range its manifests map as
     // "< X" or "> X", and orders it by X first, then "< X" < "X" < "> X".
     [Theory]
