@@ -13,6 +13,11 @@ namespace UniGetUI.PackageEngine.Managers.PowerShellManager
         public PowerShellSourceHelper(PowerShell manager)
             : base(manager) { }
 
+        internal const string SourceListingCommand =
+            "$ErrorActionPreference = 'Stop'; "
+            + "Get-PSRepository | Format-Table -Property Name,@{N='SourceLocation';E={If ($_.Uri) {$_.Uri.AbsoluteUri} Else {$_.SourceLocation}}}"
+            + ManagerTable.UntruncatedTableTail;
+
         public override string[] GetAddSourceParameters(IManagerSource source)
         {
             if (source.Url.ToString() == "https://www.powershellgallery.com/api/v2")
@@ -62,9 +67,7 @@ namespace UniGetUI.PackageEngine.Managers.PowerShellManager
                     FileName = Manager.Status.ExecutablePath,
                     Arguments =
                         Manager.Status.ExecutableCallArgs
-                        + " \"Get-PSRepository | Format-Table -Property Name,SourceLocation"
-                        + ManagerTable.UntruncatedTableTail
-                        + "\"",
+                        + " \"" + SourceListingCommand + "\"",
                     RedirectStandardOutput = true,
                     RedirectStandardError = true,
                     RedirectStandardInput = true,
@@ -79,7 +82,9 @@ namespace UniGetUI.PackageEngine.Managers.PowerShellManager
                 p
             );
 
+            PowerShell.PrepareProcessEnvironment(p.StartInfo.Environment);
             p.Start();
+            Task<string> stderr = p.StandardError.ReadToEndAsync();
 
             string? line;
             List<string> lines = [];
@@ -89,9 +94,15 @@ namespace UniGetUI.PackageEngine.Managers.PowerShellManager
                 lines.Add(line);
             }
 
-            logger.AddToStdErr(p.StandardError.ReadToEnd());
+            string error = stderr.GetAwaiter().GetResult();
+            logger.AddToStdErr(error);
             p.WaitForExit();
             logger.Close(p.ExitCode);
+
+            if (p.ExitCode != 0)
+                throw new InvalidOperationException(
+                    $"Could not list PowerShell repositories. Run Get-PSRepository in Windows PowerShell: {error.Trim()}"
+                );
 
             return ParseSources(lines);
         }
