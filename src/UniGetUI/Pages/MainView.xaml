@@ -328,7 +328,7 @@
       />
     </NavigationView.FooterMenuItems>
     <NavigationView.PaneFooter>
-      <services:UserAvatar Margin="6,4,6,8" />
+      <services:UserAvatar HorizontalAlignment="Left" Margin="6,4,6,8" />
     </NavigationView.PaneFooter>
 
     <Grid Name="ContentGrid" Grid.Row="0" Grid.Column="1" Margin="8,8,8,8" RowSpacing="0">

@@ -22,7 +22,7 @@
           <Button x:Name="UpdateButton" AutomationProperties.AutomationId="GitRepositoriesUpdate" />
         </StackPanel>
         <StackPanel Orientation="Horizontal" Spacing="12">
-          <ComboBox
+          <DropDownButton
             x:Name="CheckInterval"
             AutomationProperties.AutomationId="GitRepositoriesInterval"
             Width="200"
@@ -36,7 +36,7 @@
         <TextBlock x:Name="ClonesHeader" Style="{StaticResource SubtitleTextBlockStyle}" />
         <TextBlock x:Name="EmptyClones" TextWrapping="Wrap" />
         <StackPanel Orientation="Horizontal" Spacing="8">
-          <ComboBox x:Name="Sort" Width="160" />
+          <DropDownButton x:Name="Sort" AutomationProperties.AutomationId="GitRepositoriesSort" Width="160" />
           <Button
             x:Name="MeasureButton"
             AutomationProperties.AutomationId="GitRepositoriesMeasure"
@@ -51,13 +51,14 @@
         />
         <TextBlock x:Name="DetailsHeader" Style="{StaticResource SubtitleTextBlockStyle}" />
         <StackPanel Orientation="Horizontal" Spacing="8">
-          <ComboBox
+          <DropDownButton
             x:Name="DetailsMode"
             AutomationProperties.AutomationId="GitRepositoriesDetailsMode"
             Width="140"
           />
-          <ComboBox
+          <DropDownButton
             x:Name="WorktreeSort"
+            AutomationProperties.AutomationId="GitRepositoriesWorktreeSort"
             AutomationProperties.AutomationId="GitRepositoriesWorktreeSort"
             Width="160"
           />
