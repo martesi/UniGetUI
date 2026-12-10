@@ -149,6 +149,11 @@ namespace UniGetUI.Interface.Dialogs
                 );
             };
             AutoUpdatePackageCheckbox.IsChecked = Options.AutoUpdatePackage;
+            if (package.InstalledVersionIsUnverified && package.VersionString is "" or "Unknown")
+                ToolTipService.SetToolTip(
+                    AutoUpdatePackageCheckbox,
+                    CoreTools.Translate("The installed version is unknown. Automatic updates require this setting.")
+                );
 
             VersionComboBox.Items.Add(CoreTools.Translate("Latest"));
             VersionComboBox.SelectedIndex = 0;
