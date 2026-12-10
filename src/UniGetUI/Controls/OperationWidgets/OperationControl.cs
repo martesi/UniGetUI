@@ -607,7 +607,7 @@ public partial class OperationControl : INotifyPropertyChanged
                 AddLockingRetryOptions(update, callback, retryOptionsMenu);
 
             if (
-                !packageOp.Options.RunAsAdministrator
+                !packageOp.WillRunElevated
                 && packageOp.Package.Manager.Capabilities.CanRunAsAdmin
             )
             {
