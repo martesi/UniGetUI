@@ -604,7 +604,7 @@ public partial class OperationControl : INotifyPropertyChanged
         else if (Operation is PackageOperation packageOp)
         {
             if (
-                !packageOp.Options.RunAsAdministrator
+                !packageOp.WillRunElevated
                 && packageOp.Package.Manager.Capabilities.CanRunAsAdmin
             )
             {
