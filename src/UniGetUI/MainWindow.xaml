@@ -25,7 +25,6 @@
 
     <TitleBar
       x:Name="TitleBar"
-      Title="UniGetUI"
       Grid.Row="0"
       HorizontalContentAlignment="Center"
       BackRequested="TitleBar_OnBackRequested"
@@ -36,9 +35,17 @@
       Visibility="Collapsed"
       IsTabStop="False"
     >
-      <TitleBar.Resources>
-        <Thickness x:Key="TitleBarTitleMargin">0,14,8,0</Thickness>
-      </TitleBar.Resources>
+      <TitleBar.LeftHeader>
+        <TextBlock
+          x:Name="TitleCaption"
+          Margin="0,0,8,0"
+          Style="{StaticResource CaptionTextBlockStyle}"
+          Text="UniGetUI"
+          TextTrimming="CharacterEllipsis"
+          TextWrapping="NoWrap"
+          VerticalAlignment="Center"
+        />
+      </TitleBar.LeftHeader>
       <!--TitleBar.IconSource>
                 <ImageIconSource ImageSource="ms-appx:///Assets/Images/icon.png" />
             </-TitleBar.IconSource-->

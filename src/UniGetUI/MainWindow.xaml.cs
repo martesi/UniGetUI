@@ -1161,8 +1161,11 @@ namespace UniGetUI.Interface
                 && (width == 0 || width >= HIDE_TITLE_LIMIT + (_currentSubtitle.Length + TitleSeparator.Length) * 4))
                 caption += TitleSeparator + _currentSubtitle;
 
-            if (TitleBar.Title != caption)
-                TitleBar.Title = caption;
+            if (TitleCaption.Text != caption)
+            {
+                TitleCaption.Text = caption;
+                TitleBar.LeftHeader = caption.Length == 0 ? null : TitleCaption;
+            }
         }
 
         private void TitleBar_SizeChanged(object sender, SizeChangedEventArgs e)
