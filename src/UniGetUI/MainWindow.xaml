@@ -25,6 +25,7 @@
 
     <TitleBar
       x:Name="TitleBar"
+      Title="UniGetUI"
       Grid.Row="0"
       HorizontalContentAlignment="Center"
       BackRequested="TitleBar_OnBackRequested"
@@ -35,22 +36,6 @@
       Visibility="Collapsed"
       IsTabStop="False"
     >
-      <TitleBar.LeftHeader>
-        <TextBlock
-          x:Name="TitleCaption"
-          Margin="0,0,8,0"
-          Style="{StaticResource CaptionTextBlockStyle}"
-          Text="UniGetUI"
-          TextTrimming="CharacterEllipsis"
-          TextWrapping="NoWrap"
-          VerticalAlignment="Center"
-        >
-          <TextBlock.RenderTransform>
-            <!-- WinUI 1.7 places the caption glyph center 7.5 DIP above the navigation glyph. -->
-            <TranslateTransform Y="7.5" />
-          </TextBlock.RenderTransform>
-        </TextBlock>
-      </TitleBar.LeftHeader>
       <!--TitleBar.IconSource>
                 <ImageIconSource ImageSource="ms-appx:///Assets/Images/icon.png" />
             </-TitleBar.IconSource-->
