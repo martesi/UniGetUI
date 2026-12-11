@@ -27,7 +27,6 @@
       x:Name="TitleBar"
       Title="UniGetUI"
       Grid.Row="0"
-      Margin="0,0,0,-4"
       HorizontalContentAlignment="Center"
       BackRequested="TitleBar_OnBackRequested"
       IsBackButtonVisible="False"

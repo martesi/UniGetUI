@@ -212,6 +212,11 @@ namespace UniGetUI.Interface
 
         private void AddToSubtitle(string line)
         {
+            // A title-bar caption must stay on one line, even if a translation has a line break.
+            line = string.Join(" ", line.Split(['\r', '\n'], StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries));
+            if (line.Length == 0)
+                return;
+
             if (_currentSubtitle.Length > 0)
                 _currentSubtitle += TitleSeparator;
             _currentSubtitle += line;

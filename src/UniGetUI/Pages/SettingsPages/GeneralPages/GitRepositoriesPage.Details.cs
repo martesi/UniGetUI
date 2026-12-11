@@ -47,7 +47,7 @@ public sealed partial class GitRepositoriesPage
         using var check = new CancellationTokenSource();
         _detailsCheck = check;
         CancellationToken token = check.Token;
-        bool showBranches = DetailsMode.SelectedIndex == 1;
+        bool showBranches = GitRepositoriesPreferences.ShowBranches;
         WorktreeSort.Visibility = showBranches ? Visibility.Collapsed : Visibility.Visible;
         string? branch = GitRepositoriesPreferences.GetBranch(path);
         DetailsHeader.Text = showBranches ? T("Branches") : T("Worktrees");
@@ -74,7 +74,7 @@ public sealed partial class GitRepositoriesPage
                 IReadOnlyList<GitWorktree> worktrees = await Monitor.Git.ListWorktreesAsync(path, branch,
                     checkLocalChanges: false, cancellationToken: token);
                 token.ThrowIfCancellationRequested();
-                IReadOnlyList<GitWorktree> names = WorktreeSort.SelectedIndex switch
+                IReadOnlyList<GitWorktree> names = _worktreeSort switch
                 {
                     1 => worktrees.OrderBy(item => Path.GetFileName(item.Path), StringComparer.CurrentCultureIgnoreCase).ToArray(),
                     2 => worktrees.OrderByDescending(item => Path.GetFileName(item.Path), StringComparer.CurrentCultureIgnoreCase).ToArray(),
@@ -102,7 +102,7 @@ public sealed partial class GitRepositoriesPage
                 DiskUsage usage = await MeasureCloneAsync(path,
                     worktrees.Where(item => !item.IsMain && !item.IsPrunable).Select(item => item.Path).ToArray(), token);
                 token.ThrowIfCancellationRequested();
-                IEnumerable<GitWorktree> sorted = WorktreeSort.SelectedIndex switch
+                IEnumerable<GitWorktree> sorted = _worktreeSort switch
                 {
                     3 => checkedTrees.OrderByDescending(item => usage.Trees.GetValueOrDefault(item.Path) ?? -1),
                     4 => checkedTrees.OrderBy(item => usage.Trees.GetValueOrDefault(item.Path) ?? long.MaxValue),

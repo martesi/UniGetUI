@@ -1,6 +1,8 @@
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls.Primitives;
 using UniGetUI.Core.Logging;
 using UniGetUI.Core.SettingsEngine;
 using UniGetUI.Core.Tools;
@@ -29,6 +31,8 @@ public sealed partial class GitRepositoriesPage : Page, ISettingsPage
     private bool _rendering;
     private bool _changingAutoUpdate;
     private bool _syncingEnabled;
+    private int _cloneSort;
+    private int _worktreeSort;
     private CancellationTokenSource? _detailsCheck;
     private IReadOnlyList<GitBranch> _branches = [];
     private readonly Dictionary<string, long?> _sizes = new(StringComparer.OrdinalIgnoreCase);
@@ -61,14 +65,33 @@ public sealed partial class GitRepositoriesPage : Page, ISettingsPage
         ClonesHeader.Text = T("Clones");
         MeasureButton.Content = T("Measure disk use");
         EmptyClones.Text = T("Add a git clone or a folder that contains clones.");
-        CheckInterval.Header = T("Check for updates");
-        SetChoices(CheckInterval, ["Only when asked", "Every 15 minutes", "Every 30 minutes", "Every hour", "Every 4 hours"],
-            Math.Max(0, Array.IndexOf(GitRepositoriesPreferences.CheckIntervals, GitRepositoriesPreferences.CheckIntervalMinutes)));
-        Sort.Header = T("Sort clones");
-        SetChoices(Sort, ["Listed order", "Name (A–Z)", "Name (Z–A)", "Largest first", "Smallest first"]);
-        SetChoices(DetailsMode, ["Worktrees", "Branches"], GitRepositoriesPreferences.ShowBranches ? 1 : 0);
-        SetChoices(WorktreeSort, ["Listed order", "Name (A–Z)", "Name (Z–A)", "Largest first", "Smallest first"]);
-        WorktreeSort.SelectionChanged += (_, _) => _ = LoadDetailsAsync();
+        CheckIntervalLabel.Text = T("Check for updates");
+        SortLabel.Text = T("Sort clones");
+        SetChoices(CheckInterval, "Check for updates",
+            ["Only when asked", "Every 15 minutes", "Every 30 minutes", "Every hour", "Every 4 hours"],
+            Math.Max(0, Array.IndexOf(GitRepositoriesPreferences.CheckIntervals, GitRepositoriesPreferences.CheckIntervalMinutes)),
+            index =>
+            {
+                GitRepositoriesPreferences.CheckIntervalMinutes = GitRepositoriesPreferences.CheckIntervals[index];
+                Monitor.ReloadPreferences();
+            });
+        string[] orders = ["Listed order", "Name (A–Z)", "Name (Z–A)", "Largest first", "Smallest first"];
+        SetChoices(Sort, "Sort clones", orders, _cloneSort, index =>
+        {
+            _cloneSort = index;
+            RenderClones();
+        });
+        SetChoices(DetailsMode, "Repository details", ["Worktrees", "Branches"],
+            GitRepositoriesPreferences.ShowBranches ? 1 : 0, index =>
+            {
+                GitRepositoriesPreferences.ShowBranches = index == 1;
+                _ = LoadDetailsAsync();
+            });
+        SetChoices(WorktreeSort, "Sort worktrees", orders, _worktreeSort, index =>
+        {
+            _worktreeSort = index;
+            _ = LoadDetailsAsync();
+        });
         DeleteMerged.Content = T("Delete merged branches");
         Notice.IsClosable = true;
         ExtensionEnabled.Toggled += ExtensionEnabled_Toggled;
@@ -76,32 +99,17 @@ public sealed partial class GitRepositoriesPage : Page, ISettingsPage
         MeasureButton.Click += async (_, _) => await RunActionAsync(MeasureAllAsync);
         CheckButton.Click += async (_, _) => await RunActionAsync(() => RefreshAsync(GitRefreshMode.Check));
         UpdateButton.Click += async (_, _) => await RunActionAsync(UpdateAllAsync);
-        CheckInterval.SelectionChanged += (_, _) =>
-        {
-            if (CheckInterval.SelectedIndex >= 0)
-            {
-                GitRepositoriesPreferences.CheckIntervalMinutes =
-                    GitRepositoriesPreferences.CheckIntervals[CheckInterval.SelectedIndex];
-                Monitor.ReloadPreferences();
-            }
-        };
         AutoUpdate.Checked += AutoUpdate_Checked;
         AutoUpdate.Unchecked += (_, _) =>
         {
             if (!_changingAutoUpdate)
                 GitRepositoriesPreferences.AutoUpdate = false;
         };
-        Sort.SelectionChanged += (_, _) => RenderClones();
         Clones.SelectionChanged += (_, _) =>
         {
             if (_rendering)
                 return;
             _selectedPath = (Clones.SelectedItem as ListViewItem)?.Tag as string;
-            _ = LoadDetailsAsync();
-        };
-        DetailsMode.SelectionChanged += (_, _) =>
-        {
-            GitRepositoriesPreferences.ShowBranches = DetailsMode.SelectedIndex == 1;
             _ = LoadDetailsAsync();
         };
         DeleteMerged.Click += async (_, _) => await RunActionAsync(DeleteMergedAsync);
@@ -126,11 +134,43 @@ public sealed partial class GitRepositoriesPage : Page, ISettingsPage
         SetEnabledControls();
     }
 
-    private static void SetChoices(ComboBox combo, string[] choices, int selected = 0)
+    private static void SetChoices(
+        DropDownButton button, string name, string[] choices, int selected, Action<int> onChange)
     {
-        foreach (string choice in choices)
-            combo.Items.Add(T(choice));
-        combo.SelectedIndex = selected;
+        var presenterStyle = new Style(typeof(MenuFlyoutPresenter));
+        presenterStyle.Setters.Add(new Setter(FrameworkElement.MinWidthProperty, button.Width));
+        var menu = new MenuFlyout
+        {
+            Placement = FlyoutPlacementMode.BottomEdgeAlignedLeft,
+            MenuFlyoutPresenterStyle = presenterStyle,
+        };
+        button.Flyout = menu;
+        string group = Guid.NewGuid().ToString("N");
+        string[] labels = choices.Select(T).ToArray();
+
+        void Select(int index)
+        {
+            for (int i = 0; i < menu.Items.Count; i++)
+                ((RadioMenuFlyoutItem)menu.Items[i]).IsChecked = i == index;
+            button.Content = labels[index];
+            AutomationProperties.SetName(button, $"{T(name)}: {labels[index]}");
+        }
+
+        for (int i = 0; i < labels.Length; i++)
+        {
+            int index = i;
+            var item = new RadioMenuFlyoutItem { Text = labels[index], GroupName = group };
+            item.Click += (_, _) =>
+            {
+                if (index == selected)
+                    return;
+                selected = index;
+                Select(index);
+                onChange(index);
+            };
+            menu.Items.Add(item);
+        }
+        Select(selected);
     }
 
     private void Monitor_Changed(object? sender, EventArgs args)
@@ -250,7 +290,7 @@ public sealed partial class GitRepositoriesPage : Page, ISettingsPage
         {
             Clones.Items.Clear();
             var paths = GitRepositoriesPreferences.Load();
-            var sorted = Sort.SelectedIndex switch
+            var sorted = _cloneSort switch
             {
                 1 => paths.OrderBy(p => Path.GetFileName(p), StringComparer.CurrentCultureIgnoreCase),
                 2 => paths.OrderByDescending(p => Path.GetFileName(p), StringComparer.CurrentCultureIgnoreCase),

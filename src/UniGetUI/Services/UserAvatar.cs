@@ -181,19 +181,7 @@ namespace UniGetUI.Services
                 Content = stackPanel,
             };
 
-            var btn = new PointButton
-            {
-                Margin = new Thickness(0),
-                Padding = new Thickness(AvatarPadding),
-                Background = new SolidColorBrush(Colors.Transparent),
-                BorderThickness = new Thickness(0),
-                CornerRadius = new CornerRadius(100),
-                Content = personPicture,
-                Flyout = flyout,
-            };
-            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(btn, CoreTools.Translate("User profile"));
-            ToolTipService.SetToolTip(btn, CoreTools.Translate("User profile"));
-            return btn;
+            return CreateAvatarButton(personPicture, flyout);
         }
 
         private async Task<PointButton> GenerateLogoutControl()
@@ -307,19 +295,27 @@ namespace UniGetUI.Services
                 Content = stackPanel,
             };
 
-            var btn = new PointButton
+            return CreateAvatarButton(personPicture, flyout);
+        }
+
+        private static PointButton CreateAvatarButton(PersonPicture picture, FlyoutBase flyout)
+        {
+            var button = new PointButton
             {
-                Margin = new Thickness(0),
+                Width = AvatarSlotSize,
+                Height = AvatarSlotSize,
                 Padding = new Thickness(AvatarPadding),
+                HorizontalContentAlignment = HorizontalAlignment.Center,
+                VerticalContentAlignment = VerticalAlignment.Center,
                 Background = new SolidColorBrush(Colors.Transparent),
                 BorderThickness = new Thickness(0),
                 CornerRadius = new CornerRadius(100),
-                Content = personPicture,
+                Content = picture,
                 Flyout = flyout,
             };
-            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(btn, CoreTools.Translate("User profile"));
-            ToolTipService.SetToolTip(btn, CoreTools.Translate("User profile"));
-            return btn;
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, CoreTools.Translate("User profile"));
+            ToolTipService.SetToolTip(button, CoreTools.Translate("User profile"));
+            return button;
         }
     }
 }
