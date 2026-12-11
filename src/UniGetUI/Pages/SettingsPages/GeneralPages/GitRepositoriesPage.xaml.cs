@@ -65,6 +65,8 @@ public sealed partial class GitRepositoriesPage : Page, ISettingsPage
         ClonesHeader.Text = T("Clones");
         MeasureButton.Content = T("Measure disk use");
         EmptyClones.Text = T("Add a git clone or a folder that contains clones.");
+        CheckIntervalLabel.Text = T("Check for updates");
+        SortLabel.Text = T("Sort clones");
         SetChoices(CheckInterval, "Check for updates",
             ["Only when asked", "Every 15 minutes", "Every 30 minutes", "Every hour", "Every 4 hours"],
             Math.Max(0, Array.IndexOf(GitRepositoriesPreferences.CheckIntervals, GitRepositoriesPreferences.CheckIntervalMinutes)),
@@ -135,8 +137,15 @@ public sealed partial class GitRepositoriesPage : Page, ISettingsPage
     private static void SetChoices(
         DropDownButton button, string name, string[] choices, int selected, Action<int> onChange)
     {
-        var menu = new MenuFlyout { Placement = FlyoutPlacementMode.BottomEdgeAlignedLeft };
+        var presenterStyle = new Style(typeof(MenuFlyoutPresenter));
+        presenterStyle.Setters.Add(new Setter(FrameworkElement.MinWidthProperty, button.Width));
+        var menu = new MenuFlyout
+        {
+            Placement = FlyoutPlacementMode.BottomEdgeAlignedLeft,
+            MenuFlyoutPresenterStyle = presenterStyle,
+        };
         button.Flyout = menu;
+        string group = Guid.NewGuid().ToString("N");
         string[] labels = choices.Select(T).ToArray();
 
         void Select(int index)
@@ -150,7 +159,7 @@ public sealed partial class GitRepositoriesPage : Page, ISettingsPage
         for (int i = 0; i < labels.Length; i++)
         {
             int index = i;
-            var item = new RadioMenuFlyoutItem { Text = labels[index] };
+            var item = new RadioMenuFlyoutItem { Text = labels[index], GroupName = group };
             item.Click += (_, _) =>
             {
                 if (index == selected)

@@ -36,6 +36,9 @@
       Visibility="Collapsed"
       IsTabStop="False"
     >
+      <TitleBar.Resources>
+        <Thickness x:Key="TitleBarTitleMargin">0,14,8,0</Thickness>
+      </TitleBar.Resources>
       <!--TitleBar.IconSource>
                 <ImageIconSource ImageSource="ms-appx:///Assets/Images/icon.png" />
             </-TitleBar.IconSource-->
