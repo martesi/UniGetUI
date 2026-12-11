@@ -44,7 +44,12 @@
           TextTrimming="CharacterEllipsis"
           TextWrapping="NoWrap"
           VerticalAlignment="Center"
-        />
+        >
+          <TextBlock.RenderTransform>
+            <!-- WinUI 1.7 places the caption glyph center 7.5 DIP above the navigation glyph. -->
+            <TranslateTransform Y="7.5" />
+          </TextBlock.RenderTransform>
+        </TextBlock>
       </TitleBar.LeftHeader>
       <!--TitleBar.IconSource>
                 <ImageIconSource ImageSource="ms-appx:///Assets/Images/icon.png" />
